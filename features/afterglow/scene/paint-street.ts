@@ -1,0 +1,95 @@
+import { atlasRows, frameWidth, frameHeight, strideFrames, type StreetLayout } from "./street-layout";
+
+export type StreetArt = {
+  sky: HTMLImageElement;
+  atlases: readonly (HTMLImageElement | null)[];
+  robot: HTMLImageElement | null;
+  saif: HTMLImageElement | null;
+};
+
+export function paintSky(ctx: CanvasRenderingContext2D, layout: StreetLayout, image: HTMLImageElement) {
+  const { width, height, unit, curb } = layout;
+  const railingTop = Math.round(curb - 51 * unit);
+  const paving = Math.floor(curb);
+  const horizonHeight = Math.min(railingTop * .3, Math.max(width * .145, 135 * unit));
+  const horizonTop = Math.round(railingTop - horizonHeight);
+  const visibleSky = Math.min(708, Math.max(436, horizonTop * 1536 / width * 1.28));
+  const sunMiddle = horizonTop + horizonHeight * 107 / 222;
+  const sunRadius = 23 * width / 1536;
+  const sunTop = Math.round(sunMiddle - sunRadius);
+  const sunBottom = Math.round(sunMiddle + sunRadius);
+  ctx.imageSmoothingQuality = "high";
+
+  // The source horizon is sliced around the sun to preserve its shape on tall screens.
+  ctx.drawImage(image, 0, 708 - visibleSky, 1536, visibleSky, 0, 0, width, horizonTop);
+  if (sunTop > horizonTop && sunBottom < railingTop) {
+    ctx.drawImage(image, 0, 708, 1536, 84, 0, horizonTop, width, sunTop - horizonTop);
+    ctx.drawImage(image, 0, 792, 1536, 46, 0, sunTop, width, sunBottom - sunTop);
+    ctx.drawImage(image, 0, 838, 1536, 92, 0, sunBottom, width, railingTop - sunBottom);
+  } else {
+    ctx.drawImage(image, 0, 708, 1536, 222, 0, horizonTop, width, railingTop - horizonTop);
+  }
+  ctx.drawImage(image, 0, 930, 1536, 49, 0, railingTop, width, paving - railingTop);
+  ctx.drawImage(image, 0, 979, 1536, 45, 0, paving, width, height - paving);
+}
+
+export function createShadow() {
+  const image = document.createElement("canvas");
+  image.width = image.height = 64;
+  const ctx = image.getContext("2d");
+  if (!ctx) return image;
+  const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, "rgba(15, 9, 39, .65)");
+  gradient.addColorStop(.54, "rgba(15, 9, 39, .32)");
+  gradient.addColorStop(1, "rgba(15, 9, 39, 0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  return image;
+}
+
+export function paintStreet(ctx: CanvasRenderingContext2D, layout: StreetLayout, art: StreetArt, shadow: HTMLCanvasElement, seconds: number) {
+  const { width, height, unit, curb, leads, leadFeet, actors } = layout;
+  ctx.clearRect(0, 0, width, height);
+  ctx.imageSmoothingQuality = "high";
+  const surface = curb - 51 * unit;
+  const reflectionHeight = Math.min(surface * .30, Math.max(width * .155, 140 * unit));
+  const phase = seconds * Math.PI / 8;
+  ctx.fillStyle = "#fffbc9";
+  for (let index = 0; index < 74; index++) {
+    ctx.globalAlpha = .56 * (.5 + .5 * Math.sin((index % 6 + 4) * phase + index * 34.059)) ** 5;
+    const x = width * (1054 / 1536 + Math.sin(index * 2.71) * .032 + Math.cos(index * 7.34) * .015);
+    const y = surface - (index * 13 % 47 + 6) * reflectionHeight / 222;
+    ctx.fillRect(x + unit * 2 * Math.sin(phase + index), y, unit * (index % 7 + 2), unit * 1.1);
+  }
+  ctx.globalAlpha = 1;
+
+  function paintShadow(x: number, y: number, radius: number) {
+    ctx.drawImage(shadow, x - radius, y - radius * .13, radius * 2, radius * .26);
+  }
+
+  function paintActor(actor: (typeof actors)[number]) {
+    const { row, start, distance, margin, cadence, scale, lapFrames, cat, y } = actor;
+    const atlas = art.atlases[Math.floor(row / atlasRows)];
+    if (!atlas) return;
+    const elapsed = seconds * cadence;
+    const x = (width * start + margin + elapsed * distance / lapFrames) % distance - margin;
+    if (x > width + margin) return;
+    const frame = (Math.floor(elapsed) + row * 7 + 2) % strideFrames;
+    paintShadow(x, y, (cat ? 38 : 57) * scale);
+    ctx.drawImage(atlas, frameWidth * frame, frameHeight * (row % atlasRows), frameWidth, frameHeight,
+      x - frameWidth / 2 * scale, y - (cat ? 189 : 193) * scale, frameWidth * scale, frameHeight * scale);
+  }
+
+  for (const actor of actors) if (actor.y < leadFeet) paintActor(actor);
+  if (art.robot) {
+    const scale = 145 * unit / 744;
+    paintShadow(leads[0], leadFeet, 27 * unit);
+    ctx.drawImage(art.robot, leads[0] - 130 * scale, leadFeet - 874 * scale, 260 * scale, 884 * scale);
+  }
+  if (art.saif) {
+    const scale = 162 * unit / 877;
+    paintShadow(leads[1], leadFeet, 33 * unit);
+    ctx.drawImage(art.saif, leads[1] - 150 * scale, leadFeet - 877 * scale, 300 * scale, 884 * scale);
+  }
+  for (const actor of actors) if (actor.y >= leadFeet) paintActor(actor);
+}

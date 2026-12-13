@@ -128,3 +128,27 @@
     @apply font-sans;
   }
 }
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/afterglow/fonts/instrument.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/afterglow/fonts/instrument-italic.woff2") format("woff2");
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/afterglow/fonts/dm.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("/afterglow/fonts/dm-medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
