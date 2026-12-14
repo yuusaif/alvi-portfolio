@@ -14,7 +14,7 @@ export const profile = {
 type Section = {
   title: string;
   dimensions: readonly [number, number];
-  description: string;
+  details: readonly { heading: string; text: string }[];
   topics: readonly string[];
 };
 
@@ -22,25 +22,37 @@ export const sections: Record<SectionId, Section> = {
   work: {
     title: "Work",
     dimensions: [286, 309],
-    description: "Software for SaaS products, content management systems, Shopify apps, and browser extensions. Between Signals is a study in illustration, animation, and interactive design.",
+    details: [
+      { heading: "Between Signals", text: "An illustrated portfolio where projects, people and interests share the same sky." },
+      { heading: "Behind the scene", text: "Four keepsakes float above Dhaka at dusk. On the promenade, two figures stay still while everyone else moves." },
+    ],
     topics: ["Between Signals", "Web design", "Engineering", "Selected work", "Motion studies", "Illustration", "Experiments", "Archive"],
   },
   research: {
     title: "Research",
     dimensions: [267, 330],
-    description: "I study wireless communications, with interests in LoRa, low-power networks, software-defined radios, and receiver synchronization.",
+    details: [
+      { heading: "AI & software engineering", text: "What do developers need to understand when an AI agent writes and maintains the code?" },
+      { heading: "A question about review", text: "When a change spans several files, what evidence would help a reviewer decide whether to trust it?" },
+    ],
     topics: ["Wireless", "LoRa", "Networks", "Radio", "Reading list", "Lab notes", "Papers", "Questions", "AI"],
   },
   friends: {
     title: "Friends",
     dimensions: [343, 259],
-    description: "A space for the people, conversations, and shared interests behind the work.",
+    details: [
+      { heading: "The people behind the work", text: "Some friendships start with a shared desk. Others start with a message sent half a world away." },
+      { heading: "A shared language", text: "Inside jokes, late replies and the songs we keep sending back and forth." },
+    ],
     topics: ["Meetups", "Classmates", "Collaborators", "Memories", "Travel", "Conversations", "Campus"],
   },
   hobbies: {
     title: "Hobbies",
     dimensions: [302, 308],
-    description: "The films, sounds, sketches, and everyday details that find their way into my work.",
+    details: [
+      { heading: "On repeat", text: "A place for the music, films and small obsessions that find their way into my work." },
+      { heading: "A frame worth keeping", text: "A crowded street at sunset. Everyone is going somewhere except the two figures facing each other." },
+    ],
     topics: ["Photography", "Films", "Sketching", "Music", "Cats", "Walking", "Manga", "Collecting"],
   },
 };

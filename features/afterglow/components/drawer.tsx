@@ -31,7 +31,7 @@ function SectionList({ ids, open }: { ids: readonly SectionId[]; open: (id: Sect
     <nav className={styles.sectionList} aria-label="Portfolio sections">
       {ids.map((id) => (
         <button key={id} type="button" onClick={() => open(id)}>
-          <SectionArt section={id} />
+          <SectionArt section={id} presentation="panel" />
           {sections[id].title}
           <span aria-hidden="true">↗</span>
         </button>
@@ -60,16 +60,18 @@ export function Drawer({ panel: current, open, close, restoreFocus, navigate, co
         <Dialog.Content className={styles.drawer} aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
           <header className={styles.header}>
             <span aria-hidden="true" className={styles.brand}>sa<b>.</b></span>
-            <Dialog.Close asChild>
-              <Button type="button" variant="outline" className={styles.close}>Close <span aria-hidden="true">×</span></Button>
-            </Dialog.Close>
+            <div className={styles.headerActions}>
+              {current.kind !== "index" && (
+                <Button type="button" variant="ghost" onClick={() => navigate({ kind: "index" })}>
+                  Index
+                </Button>
+              )}
+              <Dialog.Close asChild>
+                <Button type="button" variant="outline" className={styles.close}>Close <span aria-hidden="true">×</span></Button>
+              </Dialog.Close>
+            </div>
           </header>
           <div className={styles.body} key={sectionId ?? current.kind}>
-            {current.kind !== "index" && (
-              <button type="button" className={styles.textButton} onClick={() => navigate({ kind: "index" })}>
-                <span aria-hidden="true">← </span>Index
-              </button>
-            )}
             <Dialog.Title ref={heading} tabIndex={-1} className={styles.title}>{title}</Dialog.Title>
             {current.kind === "index" && (
               <>
@@ -86,15 +88,25 @@ export function Drawer({ panel: current, open, close, restoreFocus, navigate, co
             {current.kind === "section" && section && (
               <>
                 {current.topic && <p className={styles.topic}>{current.topic}</p>}
-                <SectionArt section={current.section} className={styles.art} />
-                <p className={styles.description}>{section.description}</p>
-                <ul className={styles.topics} aria-label={`${section.title} topics`}>
-                  {section.topics.map((topic) => (
-                    <li key={topic}>
-                      <button type="button" aria-pressed={current.topic === topic} onClick={() => navigate({ ...current, topic })}>{topic}</button>
-                    </li>
+                <SectionArt section={current.section} presentation="panel" className={styles.art} />
+                <div className={styles.details}>
+                  {section.details.map(({ heading, text }) => (
+                    <section key={heading}>
+                      <h3>{heading}</h3>
+                      <p>{text}</p>
+                    </section>
                   ))}
-                </ul>
+                </div>
+                <details className={styles.topicMenu}>
+                  <summary>Explore topics</summary>
+                  <ul className={styles.topics} aria-label={`${section.title} topics`}>
+                    {section.topics.map((topic) => (
+                      <li key={topic}>
+                        <button type="button" aria-pressed={current.topic === topic} onClick={() => navigate({ ...current, topic })}>{topic}</button>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
               </>
             )}
             {edge && (

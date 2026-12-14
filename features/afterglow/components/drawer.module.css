@@ -38,6 +38,8 @@
   align-items: center;
   justify-content: space-between;
 }
+.headerActions { display: flex; align-items: center; gap: .5em; }
+.headerActions button { min-height: 44px; }
 .brand { font: italic 400 clamp(38px, 6dvh, 66px) / .87 var(--serif); letter-spacing: -.062em; }
 .brand b { margin-left: .045em; color: var(--flame); font-weight: 400; }
 .close.close {
@@ -78,17 +80,39 @@
   text-align: left;
   cursor: pointer;
 }
-.sectionList img { width: min(10.3dvh, 17vw); height: min(10.3dvh, 17vw); object-fit: contain; }
+.sectionList img {
+  width: min(10.3dvh, 17vw);
+  height: min(10.3dvh, 17vw);
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
 .sectionList span,
 .connectionLink span { margin-left: auto; font: 500 .93rem var(--sans); }
 .connectionLink { font: 500 1em var(--sans); }
 .contact { display: flex; gap: 1.125rem; padding-top: .8rem; }
 .contact a { text-decoration: underline; text-underline-offset: .2em; }
 
-.art { display: block; width: auto; height: min(27dvh, 47vw); margin: 1.5em auto; }
-.description { padding-top: 1em; margin-block: .75em 1em; border-top: 1px solid #14223835; }
+.art {
+  display: block;
+  width: auto;
+  height: min(27dvh, 55vw);
+  margin: .65em auto;
+  mix-blend-mode: multiply;
+}
+.details {
+  padding-block: .6em 1em;
+  border-top: 1px solid #14223835;
+}
+.details section + section { margin-top: 1em; }
+.details h3 {
+  margin-bottom: .3em;
+  font: 400 clamp(24px, 3.2dvh, 38px) / 1.15 var(--serif);
+  letter-spacing: -.012em;
+}
+.details p { line-height: 1.4; }
 .topic { color: #93462a; }
-.topics { display: flex; flex-wrap: wrap; gap: .45em; }
+.topicMenu summary { cursor: pointer; padding-block: .6em; }
+.topics { margin-top: .5em; display: flex; flex-wrap: wrap; gap: .45em; }
 .topics button {
   min-height: 36px;
   padding: .45em .72em;

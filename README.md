@@ -12,16 +12,28 @@ Portfolio project built with Next.js App Router, TypeScript, Tailwind CSS, and `
 
 ## Local Development
 
-Install dependencies:
+While the redesign is under review, use its branch to preview Between Signals:
 
 ```bash
-npm install
+git fetch origin
+git switch feat/dhaka-afterglow
+npm ci
+npm run dev
 ```
 
-Run the development server:
+Open [http://localhost:3000](http://localhost:3000). A checkout of `main` shows the old homepage until the PR is merged. For a production preview on the same port, stop the development server and run:
 
 ```bash
-npm run dev
+npm run build
+npm run start
+```
+
+With port 3000 free, run the browser suite against a production build:
+
+```bash
+npx playwright install chromium
+npm run build
+npm run test:e2e
 ```
 
 Run checks:
@@ -65,6 +77,7 @@ CI runs on pushes and pull requests to `main` and `master`:
 - `npm run lint`
 - `npx tsc --noEmit`
 - `npm run build`
+- `npm run test:e2e`
 
 ## Project Logs
 
