@@ -45,7 +45,7 @@ export function Drawer({ panel: current, open, close, restoreFocus, navigate, co
   const sectionId = current.kind === "section" ? current.section : null;
   const section = sectionId ? sections[sectionId] : null;
   const edge = current.kind === "connection" ? current.connection : null;
-  const title = section?.title ?? edge?.label ?? (current.kind === "connections" ? "Connections" : "Index");
+  const title = section?.title ?? edge?.label ?? (current.kind === "connections" ? "Connections" : "");
   const openSection = (id: SectionId) => navigate({ kind: "section", section: id });
   const nextId = sectionIds[(sectionIds.indexOf(sectionId ?? "work") + 1) % sectionIds.length];
 
@@ -63,11 +63,10 @@ export function Drawer({ panel: current, open, close, restoreFocus, navigate, co
             <div className={styles.headerActions}>
               {current.kind !== "index" && (
                 <Button type="button" variant="ghost" onClick={() => navigate({ kind: "index" })}>
-                  Index
                 </Button>
               )}
               <Dialog.Close asChild>
-                <Button type="button" variant="outline" className={styles.close}>Close <span aria-hidden="true">×</span></Button>
+                <Button type="button" variant="outline" className={styles.close}><span aria-hidden="true">×</span></Button>
               </Dialog.Close>
             </div>
           </header>

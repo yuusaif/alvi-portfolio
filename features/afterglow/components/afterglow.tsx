@@ -99,7 +99,7 @@ export function Afterglow() {
           type="button" variant="ghost" className={styles.index} ref={index} aria-haspopup="dialog"
           onClick={(event) => open({ kind: "index" }, event.currentTarget)}
         >
-          Index <span className={styles.indexIcon} aria-hidden="true" />
+          <span className={styles.indexIcon} aria-hidden="true" />
         </Button>
         <Button
           type="button" variant="ghost" size="icon" className={styles.motion}
