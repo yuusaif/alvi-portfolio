@@ -34,6 +34,8 @@ npm run build
 npm run test:e2e
 ```
 
+If port 3000 is occupied, run `PLAYWRIGHT_PORT=3130 npm run test:e2e` after building.
+
 Run checks:
 
 ```bash
@@ -104,4 +106,10 @@ Each category has a `connections.ts` file in `features/constellation/content/<ca
 
 Add relationships between specific items in `features/constellation/content/connections.ts`. Reference each item as `category-id/item-id`, and provide a human-readable `label`. Category-to-item links are generated automatically. Relationships whose endpoints do not exist are not drawn; `npm run check:content` checks those references and content IDs. The portfolio includes selected public details from GitHub, LinkedIn, and the CV. The CV page is a print-friendly summary drawn from the category entries.
 
-The spring simulation lives in `features/constellation/components/use-graph.ts`, and the interface and styles live alongside it. Hover or focus a node to preview its neighborhood. Select a hub or item to keep exploring in the graph, and use Escape or the reset control to return to the overview. Dragging moves the connected nodes through the springs. On compact screens, selecting a hub opens its cluster in the map. Motion respects the system reduced-motion preference and can be paused. Existing Afterglow artwork, promenade, and fonts are reused.
+The spring simulation lives in `features/constellation/components/graph.ts`. The `use-graph.ts` hook connects it to the interface. Hover or focus a node to preview its neighborhood. Select a hub or item to keep exploring in the graph, and use Escape or the reset control to return to the overview. Dragging moves the connected nodes through the springs. On compact screens, selecting a hub opens its cluster in the map. Motion respects the system reduced-motion preference and can be paused. Existing Afterglow artwork, promenade, and fonts are reused.
+
+## Promenade assets
+
+The original skyline, lead characters, and walking frames live in `assets/promenade/`. After changing them or the sprite layout in `features/afterglow/scene/sprites.json`, run `npm run pack:promenade` and include the updated WebP files from `public/afterglow/scene/` with your change. Normal builds use the checked-in files directly.
+
+The first sprite sheet contains the narrow-screen cast. Wider layouts load the second sheet when needed. Reduced motion uses one pose per actor until the visitor starts playback.

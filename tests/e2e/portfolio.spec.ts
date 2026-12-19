@@ -102,3 +102,67 @@ test("hover lights the relevant spokes and related items without locking the gra
   await page.getByRole("button", { name: "Reset graph view" }).click();
   await expect(page.getByRole("complementary")).toHaveCount(0);
 });
+
+test("loads only still poses until motion is enabled and adds actors on resize", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const assets = new Set<string>();
+  page.on("response", response => {
+    if (response.ok() && response.url().includes("/afterglow/scene/")) {
+      assets.add(new URL(response.url()).pathname.split("/").pop()!);
+    }
+  });
+  await page.goto("/");
+  await expect.poll(() => assets.has("poses.webp")).toBe(true);
+  expect(assets.has("walkers-0.webp")).toBe(false);
+  expect(assets.has("walkers-1.webp")).toBe(false);
+  await page.getByRole("button", { name: "Play animation" }).click();
+  await expect.poll(() => assets.has("walkers-0.webp")).toBe(true);
+  expect(assets.has("walkers-1.webp")).toBe(false);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(() => assets.has("walkers-1.webp")).toBe(true);
+  await expect(page.locator('[data-node="projects/kuetx"]')).toBeVisible();
+});
+
+test("suspends the moving graph in the index and resumes on backdrop dismissal", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const satellite = page.locator('[data-node="projects/kuetx"]');
+  const offset = () => satellite.evaluate(node => (node as HTMLElement).style.translate);
+  await expect.poll(offset).not.toBe("");
+  const index = page.getByRole("button", { name: "Index", exact: true });
+  await index.click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const frozen = await offset();
+  await page.evaluate(() => new Promise<void>(resolve => {
+    let frames = 0;
+    function tick() {
+      if (++frames === 12) resolve();
+      else requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }));
+  expect(await offset()).toBe(frozen);
+  await page.mouse.click(20, 20);
+  await expect(index).toBeFocused();
+  await expect.poll(offset).not.toBe(frozen);
+  await page.getByRole("button", { name: "Pause animation" }).click();
+  await expect.poll(offset).toBe("");
+});
+
+test("places mobile categories before the app hydrates", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let resume!: () => void;
+  const scripts = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/*.js", async route => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const hub = page.locator('[data-node="education"]');
+  await expect(hub).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const initial = await hub.boundingBox();
+  resume();
+  await expect(page.locator('[data-compact="true"]')).toBeVisible();
+  expect(await hub.boundingBox()).toEqual(initial);
+});
