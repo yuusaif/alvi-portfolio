@@ -66,7 +66,6 @@ export function Afterglow() {
       >
         <Promenade size={size} paused={paused || drawerOpen} />
         <canvas ref={canvas} className={styles.graph} aria-hidden="true" />
-        <span className={styles.logo} aria-hidden="true">sa<b>.</b></span>
         <div className={styles.identity}>
           <h1>{profile.givenName} <em>{profile.familyName}</em></h1>
           <p>{profile.role}</p>

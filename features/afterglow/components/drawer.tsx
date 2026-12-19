@@ -59,7 +59,6 @@ export function Drawer({ panel: current, open, close, restoreFocus, navigate, co
         <Dialog.Overlay className={styles.overlay} />
         <Dialog.Content className={styles.drawer} aria-describedby={undefined} onCloseAutoFocus={restoreFocus}>
           <header className={styles.header}>
-            <span aria-hidden="true" className={styles.brand}>sa<b>.</b></span>
             <div className={styles.headerActions}>
               {current.kind !== "index" && (
                 <Button type="button" variant="ghost" onClick={() => navigate({ kind: "index" })}>
