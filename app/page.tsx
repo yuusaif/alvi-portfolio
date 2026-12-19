@@ -1,5 +1,5 @@
-import { Afterglow } from "@/features/afterglow/components/afterglow";
+import { Constellation } from "@/features/constellation/components/constellation";
 
 export default function Home() {
-  return <Afterglow />;
+  return <Constellation />;
 }

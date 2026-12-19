@@ -1,137 +1,104 @@
-import { expect, test, type Page } from "@playwright/test";
-import { initialConnections } from "../../features/afterglow/content/connections";
-import { sectionIds } from "../../features/afterglow/content/portfolio";
-import { bundleConnections, layoutGraph, type Anchors } from "../../features/afterglow/network/layout";
+import { expect, test } from "@playwright/test";
+import { categories } from "../../features/constellation/content";
 
-async function openConnections(page: Page) {
-  await page.getByRole("button", { name: "Index", exact: true }).click();
-  await page.getByRole("button", { name: /^Connections \d/ }).click();
-  return page.getByRole("dialog", { name: "Connections" });
-}
+const label = (id: string) => {
+  const category = categories.find((entry) => entry.id === id)!;
+  return `${category.title}, ${category.items.length} items`;
+};
 
-async function paintedStreet(page: Page) {
-  const street = page.locator('canvas[role="img"]');
-  // The image must be decoded and the leads and crowd painted on the promenade.
-  await expect.poll(() => street.evaluate((canvas: HTMLCanvasElement) => {
-    const row = canvas.getContext("2d")!.getImageData(0, Math.floor(canvas.height * .58), canvas.width, 1);
-    let visible = 0;
-    for (let i = 3; i < row.data.length; i += 4) if (row.data[i]) visible++;
-    return visible;
-  })).toBeGreaterThan(20);
-  return street;
-}
-
-test("shows the finished scene, expands a cluster, and opens a painted connection", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("response", (response) => {
-    if (response.status() >= 400 && new URL(response.url()).pathname.startsWith("/afterglow/")) {
-      errors.push(response.status() + " " + response.url());
-    }
-  });
-  await page.setViewportSize({ width: 1440, height: 960 });
+test("shows every category and follows a relationship from the index", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle("Saif Alvi · Between Signals");
   await expect(page.getByRole("heading", { name: "Saif Alvi" })).toBeVisible();
-  const street = await paintedStreet(page);
-  await expect(page.getByRole("button", { name: "Play animation" })).toBeVisible();
-  const frame = await street.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
-  await page.getByRole("button", { name: "Play animation" }).click();
-  await expect.poll(() => street.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())).not.toBe(frame);
-  await page.getByRole("button", { name: "Pause animation" }).click();
-
-  const work = page.getByRole("button", { name: /^Work,/ });
-  await work.hover();
-  await expect(work).toHaveAttribute("data-focused", "true");
-  const start = await work.boundingBox();
-  if (!start) throw new Error("Missing Work node bounds");
-  const x = start.x + start.width / 2;
-  const y = start.y + start.height / 2;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 110, y - 60, { steps: 9 });
-  await expect(work).toHaveAttribute("data-dragging", "true");
-  expect((await work.boundingBox())!.x).toBeGreaterThan(start.x + 80);
-  await page.mouse.up();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-
-  // Reset the animation clock, then hit the first Work → Friends point.
-  await page.reload();
-  await paintedStreet(page);
-  const bounds = await page.locator("[data-section] img").evaluateAll((icons) =>
-    icons.map((icon) => {
-      const { x, y, width, height } = icon.getBoundingClientRect();
-      return { x: x + width / 2, y: y + height / 2 };
-    }),
-  );
-  const anchors = Object.fromEntries(sectionIds.map((id, i) => [id, bounds[i]])) as Anchors;
-  const endpoint = layoutGraph({
-    width: 1440, height: 960, anchors, elapsed: 0, pinned: null,
-    bundles: bundleConnections(initialConnections),
-    heat: { work: 0, research: 0, friends: 0, hobbies: 0 },
-  }).find((point) => point.id === "example-work-friends-0");
-  if (!endpoint) throw new Error("Missing the first Work–Friends connection");
-  await page.mouse.move(endpoint.x, endpoint.y);
-  await expect(page.getByText("Design partner", { exact: true })).toBeVisible();
-  await page.mouse.click(endpoint.x, endpoint.y);
-  const detail = page.getByRole("dialog", { name: "Design partner" });
-  await expect(detail).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Work", exact: true })).toBeVisible();
-  await expect(detail.getByRole("button", { name: "Friends", exact: true })).toBeVisible();
-  expect(errors).toEqual([]);
+  for (const category of categories) {
+    await expect(page.getByRole("button", { name: label(category.id) })).toBeVisible();
+  }
+  await expect(page.locator('[data-edge="spoke"]')).toHaveCount(9);
+  await page.getByRole("button", { name: "Index", exact: true }).click();
+  const index = page.getByRole("dialog", { name: "Explore the index." });
+  await expect(index.getByRole("navigation").getByRole("button")).toHaveCount(9);
+  await index.getByRole("button", { name: /Projects/ }).click();
+  await page.getByRole("dialog", { name: "Projects" }).getByRole("button", { name: /KUETx/ }).click();
+  const project = page.getByRole("dialog", { name: "KUETx" });
+  await expect(project.getByRole("link", { name: "Open link" })).toHaveAttribute("href", "https://github.com/Learnathon-By-Geeky-Solutions/seagull");
+  await project.getByRole("button", { name: /Recognized at Learnathon/ }).click();
+  await expect(page.getByRole("dialog", { name: "Learnathon 3.0 runner-up" })).toBeVisible();
 });
 
-test("navigates the illustrated drawer with the keyboard", async ({ page }) => {
+test("supports keyboard activation and returns focus", async ({ page }) => {
   await page.goto("/");
-  const work = page.getByRole("button", { name: /^Work,/ });
+  const work = page.getByRole("button", { name: label("work") });
   await work.focus();
   await page.keyboard.press("Enter");
-  const drawer = page.getByRole("dialog", { name: "Work" });
-  await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole("heading", { name: "Behind the scene" })).toBeVisible();
-  await expect(drawer.locator('img[src$="panel-work.webp"]')).toBeVisible();
-  await drawer.getByRole("button", { name: "Research", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Research" })).toBeVisible();
+  await page.getByRole("button", { name: "Browse Work" }).click();
+  const dialog = page.getByRole("dialog", { name: "Work" });
+  await expect(dialog.getByRole("heading")).toBeFocused();
+  await expect(dialog.getByRole("button", { name: /Software Engineer at Apploye/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Browse Work" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await expect(work).toBeFocused();
 });
 
-test("keeps parallel connections and an intentionally empty graph across reloads", async ({ page }) => {
+test("dragging a category moves its connected nodes and keeps the center fixed", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  let drawer = await openConnections(page);
-  await expect(drawer.getByRole("heading", { name: "22 connections" })).toBeVisible();
-  await drawer.getByLabel("People or projects").fill("Shared colleague\nShared project");
-  await drawer.getByRole("button", { name: "Add connections" }).click();
-  await expect(drawer.getByRole("heading", { name: "24 connections" })).toBeVisible();
-  await drawer.getByRole("button", { name: "Remove examples" }).click();
-  await expect(drawer.getByRole("heading", { name: "2 connections" })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Friends, 2 connections" })).toBeVisible();
-  drawer = await openConnections(page);
-  await drawer.getByRole("button", { name: "Remove Shared colleague" }).click();
-  await drawer.getByRole("button", { name: "Remove Shared project" }).click();
-  await expect(drawer.getByRole("heading", { name: "No connections yet" })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Friends", exact: true })).toBeVisible();
+  const hub = page.locator('[data-node="projects"]');
+  const satellite = page.locator('[data-node="projects/kuetx"]');
+  const centerSpoke = page.locator('[data-edge="spoke"]').first();
+  const initialSpoke = await centerSpoke.getAttribute("x1");
+  const before = await satellite.boundingBox();
+  const start = await hub.boundingBox();
+  if (!before || !start) throw new Error("Missing graph nodes");
+
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(start.x + start.width / 2 - 110, start.y + start.height / 2 + 40, { steps: 10 });
+  await expect(hub).toHaveAttribute("data-dragging", "true");
+  await expect.poll(async () => Math.abs((await satellite.boundingBox())!.x - before.x)).toBeGreaterThan(15);
+  await expect(centerSpoke).toHaveAttribute("x1", initialSpoke!);
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test.describe("small touch screens", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+test("works on a small touch screen and offers a readable CV", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Play animation" })).toBeVisible();
+  await page.getByRole("button", { name: label("education") }).click();
+  const university = page.getByRole("button", { name: /Khulna University/ });
+  await university.click();
+  await expect(page.getByRole("complementary")).toContainText("Electronics and Communication Engineering");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+  await page.getByRole("link", { name: "CV", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Research", exact: true })).toBeVisible();
+});
 
-  test("fills the viewport and opens a full-width drawer", async ({ page }) => {
-    await page.goto("/");
-    await paintedStreet(page);
-    expect(await page.evaluate(() => {
-      const root = document.documentElement;
-      return [root.scrollWidth, root.scrollHeight, innerWidth, innerHeight];
-    })).toEqual([390, 844, 390, 844]);
+test("hover lights the relevant spokes and related items without locking the graph", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const projects = page.getByRole("button", { name: label("projects") });
+  const spoke = page.locator('[data-edge="spoke"][data-to="projects"]');
+  const unrelated = page.locator('[data-edge="spoke"][data-to="education"]');
+  await projects.hover({ force: true });
+  await expect(spoke).toHaveAttribute("data-hot", "true");
+  await expect(unrelated).toHaveAttribute("data-muted", "true");
 
-    await page.getByRole("button", { name: /^Hobbies,/ }).tap();
-    const drawer = page.getByRole("dialog", { name: "Hobbies" });
-    await expect(drawer).toBeVisible();
-    expect(Math.round((await drawer.boundingBox())!.width)).toBe(390);
-    await drawer.getByRole("button", { name: /Close/ }).tap();
-    await expect(drawer).toHaveCount(0);
-  });
+  const kuetx = page.getByRole("button", { name: "KUETx, Projects" });
+  await kuetx.hover({ force: true });
+  await expect(kuetx).toHaveAttribute("data-preview", "true");
+  await expect(page.locator('[data-edge="relationship"][data-from="projects/kuetx"][data-to="achievements/learnathon"]')).toHaveAttribute("data-hot", "true");
+  await page.mouse.move(30, 20);
+  await expect(spoke).toHaveAttribute("data-hot", "false");
+  await expect(unrelated).toHaveAttribute("data-muted", "false");
+  await expect(page.getByRole("complementary")).toHaveCount(0);
+
+  await kuetx.click({ force: true });
+  const selection = page.getByRole("complementary", { name: "KUETx" });
+  await selection.getByRole("button", { name: /Recognized at Learnathon/ }).click();
+  await expect(page.locator('[data-node="achievements/learnathon"]')).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Reset graph view" }).click();
+  await expect(page.getByRole("complementary")).toHaveCount(0);
 });
