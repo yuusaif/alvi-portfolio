@@ -10,7 +10,7 @@ export default function CvPage() {
   return (
     <main className="min-h-screen bg-[#f8f3e9] px-6 py-12 text-[#142238]">
       <article className="mx-auto max-w-2xl space-y-8">
-        <Link href="/" className="inline-block py-3 underline print:hidden">← Portfolio</Link>
+        <Link prefetch={false} href="/" className="inline-block py-3 underline print:hidden">← Portfolio</Link>
         <header>
           <h1 className="font-['Instrument_Serif'] text-6xl">Saif Alvi</h1>
           <p className="mt-2 text-lg">Software engineer & researcher</p>

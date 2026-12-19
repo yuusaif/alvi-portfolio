@@ -13,7 +13,7 @@
   inset: 0;
   isolation: isolate;
   overflow: hidden;
-  background: #337fc1 url('/afterglow/art/dhaka.webp') center / cover;
+  background: #337fc1 url('/afterglow/scene/dhaka.webp') center / cover;
 }
 .header {
   position: absolute;
@@ -120,10 +120,15 @@
 .satellite:hover .itemLabel, .satellite:focus-visible .itemLabel { display: block; }
 
 .site :focus-visible { outline: 2px solid #fff1cf; outline-offset: 2px; box-shadow: 0 0 0 4px #142238; }
-.overlay { position: fixed; z-index: 10; inset: 0; }
+.drawer::backdrop { background: transparent; }
 .drawer {
   position: fixed;
-  z-index: 11;
+  margin: 0;
+  height: 100%;
+  max-height: none;
+  max-width: none;
+  border: 0;
+  overscroll-behavior: contain;
   inset: 0 0 0 auto;
   width: min(540px, 100%);
   overflow-y: auto;
@@ -165,11 +170,16 @@
 .related button { display: block; width: 100%; min-height: 53px; padding: 6px 0; border-bottom: 1px solid #c7d0cb; text-align: left; cursor: pointer; }
 .related small { display: block; color: #415c70; font-size: 12px; }
 
-.graph[data-compact="true"] { inset: 29% 3% 20%; }
-.graph[data-compact="true"] .intro { top: 7.4%; transform: translate(-50%, calc(-100% - 16px)); }
-.graph[data-compact="true"] .intro h1 { font-size: clamp(42px, min(15vw, 10dvh), 76px); }
-.graph[data-compact="true"] .nodeLabel { inset: 29px auto auto 50%; transform: translateX(-50%); padding: 5px; font-size: 12px; }
-@media (max-height: 470px) { .graph[data-compact="true"] { inset-block: 34% 14%; } }
+/* Match the compact overview before hydration, including its hub positions. */
+@media (max-width: 700px), (max-height: 470px) {
+  .graph { inset: 29% 3% 20%; }
+  .graph .intro { top: 7.4%; transform: translate(-50%, calc(-100% - 16px)); }
+  .graph .intro h1 { font-size: clamp(42px, min(15vw, 10dvh), 76px); }
+  .graph .hub .nodeLabel { inset: 29px auto auto 50%; transform: translateX(-50%); transform-origin: center; padding: 5px; font-size: 12px; }
+  .graph[data-compact="false"] :is(.hub, .origin) { left: var(--compact-x) !important; top: var(--compact-y) !important; }
+  .graph[data-compact="false"] :is(.satellite, .lines) { display: none; }
+}
+@media (max-height: 470px) { .graph { inset-block: 34% 14%; } }
 @media (prefers-reduced-motion: reduce) { .lines line { transition: none; } }
 
 .hub, .satellite { touch-action: none; }
@@ -201,7 +211,7 @@
 }
 .lines [data-hot="true"] { stroke: #164b48; stroke-width: 1.7; filter: drop-shadow(0 0 1px #dbfff8); }
 .satellite[data-linked-label="true"] .itemLabel { display: block; font-size: 11px; background: #17374feb; }
-.graph[data-compact="true"] .hub .nodeLabel { transform-origin: center; }
+
 
 .inspector {
   position: absolute;

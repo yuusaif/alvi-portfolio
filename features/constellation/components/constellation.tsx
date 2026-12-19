@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useReducedMotion, useStageSize } from "@/features/afterglow/scene/use-stage";
 import { Promenade } from "@/features/afterglow/components/promenade";
 import { profile } from "@/features/afterglow/content/portfolio";
 import { categories } from "../content";
 import { connections } from "../content/connections";
 import type { Category, PortfolioItem } from "../content/types";
-import { graphHeight, graphWidth, originId, useGraph } from "./use-graph";
+import { graphHeight, graphWidth, originId, type Positions } from "./graph";
+import { useGraph } from "./use-graph";
 import styles from "./constellation.module.css";
 
 type Selection = { category: Category; item?: PortfolioItem };
@@ -31,13 +31,17 @@ function getRelated(selection: Selection) {
   });
 }
 
-export function Constellation() {
+export function Constellation({ desktop, mobile }: { desktop: Positions; mobile: Positions }) {
+  const drawer = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const map = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const inspectorHeading = useRef<HTMLHeadingElement>(null);
   const lastTrigger = useRef<HTMLElement | null>(null);
-  const drag = useRef<{ id: string; pointer: number; x: number; y: number; offsetX: number; offsetY: number; moved: boolean } | null>(null);
+  const drag = useRef<{
+    id: string; pointer: number; x: number; y: number;
+    startX: number; startY: number; scaleX: number; scaleY: number; moved: boolean;
+  } | null>(null);
   const skipClick = useRef(false);
   const hoverExit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [panel, setPanel] = useState<Panel>(null);
@@ -54,24 +58,26 @@ export function Constellation() {
   const selectedId = selection?.item ? `${selection.category.id}/${selection.item.id}` : selection?.category.id;
   const active = dragging ?? hovered ?? focused ?? selectedId;
   const emphasis = active?.split("/")[0] as Category["id"] | undefined;
-  const { graph, move, release, reset } = useGraph({
+  const { graph, position, move, release, reset } = useGraph({
+    map, positions: compact ? mobile : desktop,
     compact,
     expanded: compact ? selection?.category.id ?? null : null,
     emphasis: emphasis ?? null,
     paused,
     suspended: dialogOpen,
   });
-  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  const nodes = graph.byId;
   const activeNode = active ? nodes.get(active) : undefined;
   const neighbors = new Set<string>();
   const linkedLabels = new Set<string>();
 
   useEffect(() => () => clearTimeout(hoverExit.current), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (panel) {
+      if (!drawer.current?.open) drawer.current?.showModal();
       heading.current?.focus({ preventScroll: true });
-      heading.current?.closest('[role="dialog"]')?.scrollTo(0, 0);
+      drawer.current?.scrollTo(0, 0);
     }
   }, [panel]);
 
@@ -121,13 +127,12 @@ export function Constellation() {
   function beginDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
     skipClick.current = false;
     if (event.button !== 0 || !event.isPrimary || !map.current) return;
-    const node = nodes.get(id);
+    const node = position(id);
     if (!node) return;
-    const { left, top, width, height } = map.current.getBoundingClientRect();
+    const { width, height } = map.current.getBoundingClientRect();
     drag.current = {
       id, pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      offsetX: node.x - (event.clientX - left) * graphWidth / width,
-      offsetY: node.y - (event.clientY - top) * graphHeight / height,
+      startX: node.x, startY: node.y, scaleX: graphWidth / width, scaleY: graphHeight / height,
       moved: false,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -137,12 +142,13 @@ export function Constellation() {
     const gesture = drag.current;
     if (!gesture || gesture.pointer !== event.pointerId || !map.current) return;
     if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 7) return;
-    gesture.moved = true;
-    setDragging(gesture.id);
-    const { left, top, width, height } = map.current.getBoundingClientRect();
+    if (!gesture.moved) {
+      gesture.moved = true;
+      setDragging(gesture.id);
+    }
     move(gesture.id, {
-      x: (event.clientX - left) * graphWidth / width + gesture.offsetX,
-      y: (event.clientY - top) * graphHeight / height + gesture.offsetY,
+      x: gesture.startX + (event.clientX - gesture.x) * gesture.scaleX,
+      y: gesture.startY + (event.clientY - gesture.y) * gesture.scaleY,
     });
   }
 
@@ -164,7 +170,7 @@ export function Constellation() {
       }}>
         <Promenade size={size} paused={paused || dialogOpen} />
         <header className={styles.header}>
-          <Link className={styles.indexButton} href="/cv">CV</Link>
+          <Link className={styles.indexButton} href="/cv" prefetch={false}>CV</Link>
           <button className={styles.indexButton} type="button" aria-haspopup="dialog" onClick={(event) => open("index", event.currentTarget)}>
             Index <span aria-hidden="true">↗</span>
           </button>
@@ -184,7 +190,7 @@ export function Constellation() {
                 {!compact && <rect x="310" y="142" width="380" height="152" rx="14" fill="#999" />}
               </mask>
             </defs>
-            <g mask="url(#constellation-title-space)">
+            <g mask={compact ? undefined : "url(#constellation-title-space)"}>
               {graph.edges.map(({ from, to, kind }) => {
                 const a = nodes.get(from)!;
                 const b = nodes.get(to)!;
@@ -201,7 +207,12 @@ export function Constellation() {
             </g>
           </svg>
           {graph.nodes.map((node) => {
-            const position = { left: `${coordinate(node.x / graphWidth * 100)}%`, top: `${coordinate(node.y / graphHeight * 100)}%` };
+            const small = mobile[node.id];
+            const position = {
+              left: `${coordinate(node.x / graphWidth * 100)}%`, top: `${coordinate(node.y / graphHeight * 100)}%`,
+              "--compact-x": small && `${coordinate(small[0] / graphWidth * 100)}%`,
+              "--compact-y": small && `${coordinate(small[1] / graphHeight * 100)}%`,
+            } as CSSProperties;
             if (node.kind === "origin") return <span key={node.id} className={styles.origin} style={position} aria-hidden="true" />;
             const category = categoryById.get(node.category!)!;
             const hub = node.kind === "hub";
@@ -214,7 +225,7 @@ export function Constellation() {
                 data-emphasis={neighbors.has(node.id)} data-muted={!!activeNode && !neighbors.has(node.id)}
                 data-dragging={dragging === node.id} data-preview={active === node.id} data-linked-label={!compact && linkedLabels.has(node.id)}
                 aria-label={name} aria-pressed={selectedId === node.id}
-                onPointerEnter={(event) => { if (event.pointerType !== "touch") setHovered(node.id); }}
+                onPointerEnter={(event) => { if (event.pointerType !== "touch") preview(node.id); }}
                 onPointerLeave={() => preview(null)}
                 onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setFocused(node.id); }} onBlur={() => setFocused(null)}
                 onPointerDown={(event) => beginDrag(event, node.id)}
@@ -265,65 +276,61 @@ export function Constellation() {
         </button>
       </div>
 
-      <Dialog.Root open={dialogOpen} onOpenChange={(isOpen) => { if (!isOpen) setPanel(null); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className={styles.overlay} />
-          <Dialog.Content className={styles.drawer}
-            onOpenAutoFocus={(event) => {
-              event.preventDefault();
-              heading.current?.focus({ preventScroll: true });
-            }}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              lastTrigger.current?.focus();
-            }}
-          >
-            <div className={styles.drawerTop}>
-              {panel !== "index" && <button type="button" className={styles.back} onClick={() => open("index")}>← Index</button>}
-              <Dialog.Close className={styles.close} aria-label="Close">×</Dialog.Close>
-            </div>
-            {panel === "index" && (
+      <dialog ref={drawer} className={styles.drawer} aria-labelledby="panel-title" aria-describedby="panel-description"
+        onClose={() => {
+          setPanel(null);
+          lastTrigger.current?.focus({ preventScroll: true });
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left) {
+            event.currentTarget.close();
+          }
+        }}
+      >
+        <div className={styles.drawerTop}>
+          {panel !== "index" && <button type="button" className={styles.back} onClick={() => open("index")}>← Index</button>}
+          <button type="button" onClick={() => drawer.current?.close()} className={styles.close} aria-label="Close">×</button>
+        </div>
+        {panel === "index" && (
+          <>
+            <h2 id="panel-title" ref={heading} tabIndex={-1} className={styles.title}>Explore the index.</h2>
+            <p id="panel-description" className={styles.description}>Browse every category in the constellation.</p>
+            <nav className={styles.list} aria-label="Portfolio categories">
+              {categories.map((category) => (
+                <button key={category.id} type="button" onClick={() => open({ category })}>
+                  {category.title} <small>{category.items.length}</small><b aria-hidden="true">↗</b>
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
+        {panel && panel !== "index" && (
+          <>
+            <h2 id="panel-title" ref={heading} tabIndex={-1} className={styles.title}>{panel.item?.title ?? panel.category.title}</h2>
+            <p id="panel-description" className={styles.description}>{panel.item?.description ?? panel.category.description}</p>
+            {panel.item ? (
               <>
-                <Dialog.Title ref={heading} tabIndex={-1} className={styles.title}>Explore the index.</Dialog.Title>
-                <Dialog.Description className={styles.description}>Browse every category in the constellation.</Dialog.Description>
-                <nav className={styles.list} aria-label="Portfolio categories">
-                  {categories.map((category) => (
-                    <button key={category.id} type="button" onClick={() => open({ category })}>
-                      {category.title} <small>{category.items.length}</small><b aria-hidden="true">↗</b>
+                <div className={styles.meta}>
+                  {panel.item.date && <span>{panel.item.date}</span>}
+                  {panel.item.url && <a href={panel.item.url}>Open link <span aria-hidden="true">↗</span></a>}
+                </div>
+                <Related selection={panel} open={open} />
+                <button type="button" className={styles.back} onClick={() => open({ category: panel.category })}>← All {panel.category.title}</button>
+              </>
+            ) : panel.category.items.length ? (
+              <ul className={styles.list}>
+                {panel.category.items.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => open({ category: panel.category, item })}>
+                      {item.title}<b aria-hidden="true">↗</b>
                     </button>
-                  ))}
-                </nav>
-              </>
-            )}
-            {panel && panel !== "index" && (
-              <>
-                <Dialog.Title ref={heading} tabIndex={-1} className={styles.title}>{panel.item?.title ?? panel.category.title}</Dialog.Title>
-                <Dialog.Description className={styles.description}>{panel.item?.description ?? panel.category.description}</Dialog.Description>
-                {panel.item ? (
-                  <>
-                    <div className={styles.meta}>
-                      {panel.item.date && <span>{panel.item.date}</span>}
-                      {panel.item.url && <a href={panel.item.url}>Open link <span aria-hidden="true">↗</span></a>}
-                    </div>
-                    <Related selection={panel} open={open} />
-                    <button type="button" className={styles.back} onClick={() => open({ category: panel.category })}>← All {panel.category.title}</button>
-                  </>
-                ) : panel.category.items.length ? (
-                  <ul className={styles.list}>
-                    {panel.category.items.map((item) => (
-                      <li key={item.id}>
-                        <button type="button" onClick={() => open({ category: panel.category, item })}>
-                          {item.title}<b aria-hidden="true">↗</b>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p className={styles.empty}>There’s more to come here.</p>}
-              </>
-            )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className={styles.empty}>There’s more to come here.</p>}
+          </>
+        )}
+      </dialog>
     </main>
   );
 }
