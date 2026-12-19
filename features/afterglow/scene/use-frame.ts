@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent } from "react";
 
-export function useFrame(enabled: boolean, callback: (delta: number) => void) {
+export function useFrame(enabled: boolean, callback: (delta: number, timestamp: number) => void) {
   const render = useEffectEvent(callback);
 
   useEffect(() => {
@@ -13,7 +13,7 @@ export function useFrame(enabled: boolean, callback: (delta: number) => void) {
     const tick = (timestamp: number) => {
       const delta = previous === null ? 0 : Math.min((timestamp - previous) / 1000, .05);
       previous = timestamp;
-      render(delta);
+      render(delta, timestamp);
       frame = requestAnimationFrame(tick);
     };
     const sync = () => {

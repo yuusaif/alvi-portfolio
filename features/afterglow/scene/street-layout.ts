@@ -1,4 +1,5 @@
 import type { Size } from "./canvas";
+import sprites from "./sprites.json";
 
 // Each row describes height, depth into the promenade, starting position, and gait cadence.
 const cast = [
@@ -12,13 +13,10 @@ const cast = [
   [143, .37, .052, 17], [150, .80, .471, 16], [136, .26, .855, 18],
 ] as const;
 
-const castOrder = [0, 1, 20, 6, 7, 21, 10, 12, 22, 4, 8, 3, 5, 2, 9, 15, 13, 11, 14, 16];
+const castOrder = sprites.groups.flat().filter(row => row < 17 || row > 19);
 const phoneOpening = [.008, .104, .17, .36, .466, .565, .644, .84, .948];
 const leadDepth = .591;
-export const atlasRows = 6;
-export const frameWidth = 176;
-export const frameHeight = 200;
-export const strideFrames = 16;
+const strideFrames = sprites.frames;
 
 export function streetLayout({ width, height }: Size) {
   const unit = Math.min(height / 960, width / 510);
@@ -74,7 +72,9 @@ export function streetLayout({ width, height }: Size) {
     const trips = Math.max(1, Math.floor(cadence * step * 16 / trackWidth + .34));
     const distance = Math.max(trackWidth, cadence * step * 16 / trips);
     const lapFrames = Math.max(16, Math.round(distance / step / strideFrames) * strideFrames);
-    return { row, start, cat, scale, margin, distance, lapFrames, cadence, y: curb + pathDepth * depth };
+    const sheet = sprites.groups[0].includes(row) ? 0 : 1;
+    const slot = sprites.groups[sheet].indexOf(row);
+    return { row, sheet, slot, start, cat, scale, margin, distance, lapFrames, cadence, y: curb + pathDepth * depth };
   }).sort((a, b) => a.y - b.y);
 
   return { width, height, unit, curb, leads, leadFeet, actors };

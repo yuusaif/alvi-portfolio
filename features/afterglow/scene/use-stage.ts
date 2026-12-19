@@ -7,17 +7,11 @@ export function useStageSize(ref: RefObject<HTMLElement | null>) {
   const [size, setSize] = useState<Size>({ width: 0, height: 0 });
   useEffect(() => {
     if (!ref.current) return;
-    function resize() {
-      const bounds = ref.current?.getBoundingClientRect();
-      if (bounds) setSize({ width: bounds.width, height: bounds.height });
-    }
-    const observer = new ResizeObserver(resize);
+    const observer = new ResizeObserver(([{ contentRect: { width, height } }]) => {
+      setSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
+    });
     observer.observe(ref.current);
-    window.addEventListener("resize", resize);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", resize);
-    };
+    return () => observer.disconnect();
   }, [ref]);
   return size;
 }

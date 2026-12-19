@@ -1,52 +1,71 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { art } from "../content/portfolio";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { loadImage, pixelRatio, resizeCanvas, type Size } from "../scene/canvas";
-import { createShadow, paintSky, paintStreet, type StreetArt } from "../scene/paint-street";
+import { createShadow, paintSky, paintStreet } from "../scene/paint-street";
 import { streetLayout } from "../scene/street-layout";
 import { useFrame } from "../scene/use-frame";
 import styles from "./scene.module.css";
 
-export function Promenade({ size, paused }: { size: Size; paused: boolean }) {
+const source = (name: string) => `/afterglow/${name === "grain" ? "art" : "scene"}/${name}.webp`;
+
+// Decode independently so one slow or missing layer never delays the others.
+// Keep decoded images across pause/resume and viewport changes.
+function useSceneImage(name: string, needed = true) {
+  const [image, setImage] = useState<HTMLImageElement>();
+  useEffect(() => {
+    if (image || !needed) return;
+    let mounted = true;
+    void loadImage(source(name)).then(result => {
+      if (mounted) setImage(result);
+    }).catch(() => {}); // Fall back to the CSS sky and available actors.
+    return () => { mounted = false; };
+  }, [name, needed, image]);
+  return image;
+}
+
+export const Promenade = memo(function Promenade({ size, paused }: { size: Size; paused: boolean }) {
   const skyline = useRef<HTMLCanvasElement>(null);
   const street = useRef<HTMLCanvasElement>(null);
   const shadow = useRef<HTMLCanvasElement | null>(null);
   const elapsed = useRef(0);
-  const [images, setImages] = useState<StreetArt | null>(null);
   const layout = useMemo(() => size.width && size.height ? streetLayout(size) : null, [size]);
+  const needsExtra = layout?.actors.some(actor => actor.sheet === 1);
+  const sky = useSceneImage("dhaka");
+  const grain = useSceneImage("grain");
+  const robot = useSceneImage("robot");
+  const saif = useSceneImage("saif");
+  const walkers = useSceneImage("walkers-0", !!layout && !paused);
+  const extra = useSceneImage("walkers-1", !!needsExtra && !paused);
+  const poses = useSceneImage("poses", !!layout && paused && (!walkers || (!!needsExtra && !extra)));
+  const images = useMemo(() => ({ robot, saif, poses, "walkers-0": walkers, "walkers-1": extra }),
+    [robot, saif, poses, walkers, extra]);
 
   useEffect(() => {
-    let mounted = true;
     shadow.current = createShadow();
-    const load = (name: string) => loadImage(art(name)).catch(() => null);
-    void load("dhaka").then(async (sky) => {
-      if (!mounted || !sky) return;
-      setImages({ sky, atlases: [], robot: null, saif: null });
-      const [robot, saif, ...atlases] = await Promise.all(
-        ["robot", "saif", "walkers-0", "walkers-1", "walkers-2", "walkers-3"].map(load),
-      );
-      if (mounted) setImages({ sky, atlases, robot, saif });
-    });
-    return () => { mounted = false; };
   }, []);
 
   useEffect(() => {
-    if (!layout || !images || !skyline.current || !street.current || !shadow.current) return;
-    const ratio = pixelRatio(size);
-    const sky = resizeCanvas(skyline.current, size, ratio);
-    if (sky) paintSky(sky, layout, images.sky);
+    if (!layout || !sky || !skyline.current) return;
+    const ctx = resizeCanvas(skyline.current, size, pixelRatio(size));
+    if (ctx) paintSky(ctx, layout, sky, grain);
+  }, [sky, grain, layout, size]);
+
+  useEffect(() => {
+    if (!layout || !street.current || !shadow.current) return;
     const strip = size.height * .3;
-    const pavement = resizeCanvas(street.current, { width: size.width, height: strip }, ratio);
-    if (pavement) {
-      pavement.translate(0, strip - size.height);
-      paintStreet(pavement, layout, images, shadow.current, elapsed.current);
+    // Avoid upscaling the moving layer far beyond the resolution of its sprites.
+    const ratio = Math.min(pixelRatio(size), Math.max(1, 1.25 / layout.unit));
+    const ctx = resizeCanvas(street.current, { width: size.width, height: strip }, ratio);
+    if (ctx) {
+      ctx.translate(0, strip - size.height);
+      paintStreet(ctx, layout, images, shadow.current, elapsed.current);
     }
   }, [images, layout, size]);
 
-  useFrame(!paused && !!layout && !!images, (delta) => {
+  useFrame(!paused && !!layout && !!(walkers || extra), (delta) => {
     const ctx = street.current?.getContext("2d");
-    if (!ctx || !layout || !images || !shadow.current) return;
+    if (!ctx || !layout || !shadow.current) return;
     elapsed.current += delta;
     paintStreet(ctx, layout, images, shadow.current, elapsed.current);
   });
@@ -55,7 +74,6 @@ export function Promenade({ size, paused }: { size: Size; paused: boolean }) {
     <>
       <canvas ref={skyline} className={styles.sky} aria-hidden="true" />
       <canvas ref={street} className={styles.street} role="img" aria-label="Pedestrians and cats pass a young man and a robot on a Dhaka promenade at sunset." />
-      <div className={styles.grain} aria-hidden="true" />
     </>
   );
-}
+});

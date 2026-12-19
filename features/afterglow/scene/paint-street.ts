@@ -1,13 +1,15 @@
-import { atlasRows, frameWidth, frameHeight, strideFrames, type StreetLayout } from "./street-layout";
+import type { StreetLayout } from "./street-layout";
+import sprites from "./sprites.json";
 
-export type StreetArt = {
-  sky: HTMLImageElement;
-  atlases: readonly (HTMLImageElement | null)[];
-  robot: HTMLImageElement | null;
-  saif: HTMLImageElement | null;
-};
+export type StreetArt = Partial<Record<"walkers-0" | "walkers-1" | "poses" | "robot" | "saif", HTMLImageElement>>;
 
-export function paintSky(ctx: CanvasRenderingContext2D, layout: StreetLayout, image: HTMLImageElement) {
+const reflections = Array.from({ length: 74 }, (_, i) => ({
+  x: 1054 / 1536 + Math.sin(i * 2.71) * .032 + Math.cos(i * 7.34) * .015,
+  y: (i * 13 % 47 + 6) / 222,
+  width: i % 7 + 2,
+}));
+
+export function paintSky(ctx: CanvasRenderingContext2D, layout: StreetLayout, image: HTMLImageElement, grain?: HTMLImageElement) {
   const { width, height, unit, curb } = layout;
   const railingTop = Math.round(curb - 51 * unit);
   const paving = Math.floor(curb);
@@ -31,6 +33,17 @@ export function paintSky(ctx: CanvasRenderingContext2D, layout: StreetLayout, im
   }
   ctx.drawImage(image, 0, 930, 1536, 49, 0, railingTop, width, paving - railingTop);
   ctx.drawImage(image, 0, 979, 1536, 45, 0, paving, width, height - paving);
+
+  // Blend the texture once per skyline resize, outside the animation loop.
+  const texture = grain && ctx.createPattern(grain, "repeat");
+  if (texture) {
+    ctx.save();
+    ctx.globalCompositeOperation = "soft-light";
+    ctx.globalAlpha = .56;
+    ctx.fillStyle = texture;
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+  }
 }
 
 export function createShadow() {
@@ -49,17 +62,18 @@ export function createShadow() {
 
 export function paintStreet(ctx: CanvasRenderingContext2D, layout: StreetLayout, art: StreetArt, shadow: HTMLCanvasElement, seconds: number) {
   const { width, height, unit, curb, leads, leadFeet, actors } = layout;
-  ctx.clearRect(0, 0, width, height);
-  ctx.imageSmoothingQuality = "high";
+  ctx.clearRect(0, height * .7, width, height * .3);
+  ctx.imageSmoothingQuality = "low";
   const surface = curb - 51 * unit;
   const reflectionHeight = Math.min(surface * .30, Math.max(width * .155, 140 * unit));
   const phase = seconds * Math.PI / 8;
   ctx.fillStyle = "#fffbc9";
-  for (let index = 0; index < 74; index++) {
-    ctx.globalAlpha = .56 * (.5 + .5 * Math.sin((index % 6 + 4) * phase + index * 34.059)) ** 5;
-    const x = width * (1054 / 1536 + Math.sin(index * 2.71) * .032 + Math.cos(index * 7.34) * .015);
-    const y = surface - (index * 13 % 47 + 6) * reflectionHeight / 222;
-    ctx.fillRect(x + unit * 2 * Math.sin(phase + index), y, unit * (index % 7 + 2), unit * 1.1);
+  for (let index = 0; index < reflections.length; index++) {
+    const intensity = .5 + .5 * Math.sin((index % 6 + 4) * phase + index * 34.059);
+    if (intensity < .32) continue;
+    ctx.globalAlpha = .56 * intensity ** 5;
+    const glint = reflections[index];
+    ctx.fillRect(width * glint.x + unit * 2 * Math.sin(phase + index), surface - glint.y * reflectionHeight, unit * glint.width, unit * 1.1);
   }
   ctx.globalAlpha = 1;
 
@@ -69,15 +83,16 @@ export function paintStreet(ctx: CanvasRenderingContext2D, layout: StreetLayout,
 
   function paintActor(actor: (typeof actors)[number]) {
     const { row, start, distance, margin, cadence, scale, lapFrames, cat, y } = actor;
-    const atlas = art.atlases[Math.floor(row / atlasRows)];
+    const sheet = actor.sheet === 0 ? art["walkers-0"] : art["walkers-1"];
+    const atlas = sheet ?? art.poses;
     if (!atlas) return;
     const elapsed = seconds * cadence;
     const x = (width * start + margin + elapsed * distance / lapFrames) % distance - margin;
     if (x > width + margin) return;
-    const frame = (Math.floor(elapsed) + row * 7 + 2) % strideFrames;
+    const frame = sheet ? (Math.floor(elapsed) + row * 7 + 2) % sprites.frames : 0;
     paintShadow(x, y, (cat ? 38 : 57) * scale);
-    ctx.drawImage(atlas, frameWidth * frame, frameHeight * (row % atlasRows), frameWidth, frameHeight,
-      x - frameWidth / 2 * scale, y - (cat ? 189 : 193) * scale, frameWidth * scale, frameHeight * scale);
+    ctx.drawImage(atlas, sprites.width * frame, sprites.height * (sheet ? actor.slot : row), sprites.width, sprites.height,
+      x - 54 * scale, y - (cat ? 189 : 193) * scale, 108 * scale, 200 * scale);
   }
 
   for (const actor of actors) if (actor.y < leadFeet) paintActor(actor);
