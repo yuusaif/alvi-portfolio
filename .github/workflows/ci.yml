@@ -20,7 +20,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version-file: '.nvmrc'
           cache: 'npm'
 
       - name: Install dependencies
@@ -30,7 +30,13 @@ jobs:
         run: npm run lint
 
       - name: Verify TypeScript Compilation
-        run: npx tsc --noEmit
+        run: npm run typecheck
+
+      - name: Validate portfolio content
+        run: npm run check:content
+
+      - name: Test agent tooling and content validation
+        run: npm run test:tooling
 
       - name: Test Production Build
         run: npm run build
