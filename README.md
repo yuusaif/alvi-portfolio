@@ -12,16 +12,14 @@ Portfolio project built with Next.js App Router, TypeScript, Tailwind CSS, and `
 
 ## Local Development
 
-While the redesign is under review, use its branch to preview Between Signals:
+Use Node 20 (see `.nvmrc`) and install the locked dependencies for the current checkout:
 
 ```bash
-git fetch origin
-git switch feat/dhaka-afterglow
 npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). A checkout of `main` shows the old homepage until the PR is merged. For a production preview on the same port, stop the development server and run:
+Open [http://localhost:3000](http://localhost:3000). For a production preview on the same port, stop the development server and run:
 
 ```bash
 npm run build
@@ -39,14 +37,12 @@ npm run test:e2e
 Run checks:
 
 ```bash
-npm run lint
-npx tsc --noEmit
-npm run build
+npm run verify
 ```
 
 ## Agent Bootstrap
 
-For fast, consistent context loading in each agent run:
+For consistent navigation at the start of each agent run:
 
 ```bash
 npm run agent:init
@@ -59,11 +55,15 @@ This generates:
 - `.agent-context/md-index.tsv`
 - `.agent-context/md-knowledge.md`
 
-For targeted markdown retrieval (token-efficient context by task):
+For literal, case-insensitive keyword search across source and documentation (requires `rg`):
 
 ```bash
-npm run agent:lookup -- "stitch hero responsive behavior"
+npm run agent:lookup -- "constellation graph"
 ```
+
+The snapshot is a disposable navigation aid, not a source of truth. Read [the current architecture](docs/architecture.md), relevant source, and tests; numbered plans and feature logs are historical. `AGENTS.md` contains the shared agent instructions. `CLAUDE.md` and `.github/copilot-instructions.md` point other supported tools to those instructions; verify your client loads them. Local skills under ignored `.agents/` are optional and are not installed by a fresh checkout.
+
+If dependencies appear missing or invalid, run `npm ci` again with the Node version in `.nvmrc`. Install Chromium with the command above before running browser tests.
 
 ## CI
 
@@ -75,7 +75,9 @@ CI runs on pushes and pull requests to `main` and `master`:
 
 - `npm ci`
 - `npm run lint`
-- `npx tsc --noEmit`
+- `npm run typecheck`
+- `npm run check:content`
+- `npm run test:tooling`
 - `npm run build`
 - `npm run test:e2e`
 
@@ -96,23 +98,10 @@ CI runs on pushes and pull requests to `main` and `master`:
 
 ## Between Signals
 
-The homepage is a full-viewport canvas with an animated Dhaka promenade. The Index provides keyboard access to each section and connection.
+The homepage presents nine equal categories as a force-directed constellation above the Dhaka promenade. The Index provides the same content as an accessible list.
 
-| To change | Edit |
-| --- | --- |
-| Section copy, topic names, and contact links | `features/afterglow/content/portfolio.ts` |
-| Connections shown to new visitors | `features/afterglow/content/connections.ts` |
-| Network geometry, highlighting, and drag behavior | `features/afterglow/network/` |
-| Pedestrian heights, positions, cadence, and depth | `features/afterglow/scene/street-layout.ts` |
-| Scene layout and responsive drawer | `features/afterglow/components/` |
-| Artwork and typefaces | `public/afterglow/` |
+Each category has a `connections.ts` file in `features/constellation/content/<category>/`. Add an item with a unique `id`, `title`, and `description`; `url` and `date` are optional. The count shown beside the category is calculated from the number of items in its file.
 
-The 22 shipped connections are examples. Visitors can try multiple links between
-the same pair of sections or remove all examples under **Index → Connections**.
-Those edits stay in the current browser. To change the shared defaults, update
-the connection data in source. Keep a distinct ID for each connection.
+Add relationships between specific items in `features/constellation/content/connections.ts`. Reference each item as `category-id/item-id`, and provide a human-readable `label`. Category-to-item links are generated automatically. Relationships whose endpoints do not exist are not drawn; `npm run check:content` checks those references and content IDs. The portfolio includes selected public details from GitHub, LinkedIn, and the CV. The CV page is a print-friendly summary drawn from the category entries.
 
-The four pedestrian atlases split the 23 rows into groups of six. Each row
-contains 16 frames at 176 × 200 pixels. The sky painter uses the source
-image’s 1536 × 1024 coordinates to keep the horizon, railing, and pavement
-aligned. The page uses self-hosted fonts with their license files alongside.
+The spring simulation lives in `features/constellation/components/use-graph.ts`, and the interface and styles live alongside it. Hover or focus a node to preview its neighborhood. Select a hub or item to keep exploring in the graph, and use Escape or the reset control to return to the overview. Dragging moves the connected nodes through the springs. On compact screens, selecting a hub opens its cluster in the map. Motion respects the system reduced-motion preference and can be paused. Existing Afterglow artwork, promenade, and fonts are reused.
