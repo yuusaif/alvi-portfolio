@@ -237,7 +237,7 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
         >
           {!expanded && <div className={styles.intro}>
             <h1 className="profile-title"><span className="sr-only">{profile.name}</span></h1>
-            <p>{profile.role}</p>
+            <p className="text-xl">{profile.role}</p>
           </div>}
           <svg className={styles.lines} viewBox={`0 0 ${graphWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true">
             <g>

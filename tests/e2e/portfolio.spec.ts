@@ -45,22 +45,24 @@ test("keyboard activation isolates a category and Escape restores focus one leve
 
 test("expanded category labels remain readable and clickable across resizes", async ({ page }) => {
   await page.goto("/");
-  const work = categories.find(category => category.id === "work")!;
-  const hub = page.getByRole("button", { name: label(work.id) });
-  await hub.click();
-  await expect(page.locator("[data-node]")).toHaveCount(work.items.length + 1);
-  await expect(page.locator('[data-edge="item"]')).toHaveCount(work.items.length);
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
-    await page.setViewportSize(viewport);
-    for (const item of work.items) {
-      const title = page.locator(`[data-node="work/${item.id}"]`).getByText(item.title, { exact: true });
-      await expect(title).toBeInViewport({ ratio: 1 });
-      await title.click({ trial: true });
+  for (const id of ["work", "projects"]) {
+    const category = categories.find(entry => entry.id === id)!;
+    const hub = page.getByRole("button", { name: label(id) });
+    await hub.click();
+    await expect(page.locator("[data-node]")).toHaveCount(category.items.length + 1);
+    await expect(page.locator('[data-edge="item"]')).toHaveCount(category.items.length);
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      for (const item of category.items) {
+        const title = page.locator(`[data-node="${id}/${item.id}"]`).getByText(item.title, { exact: true });
+        await expect(title).toBeInViewport({ ratio: 1 });
+        await title.click({ trial: true });
+      }
     }
+    await page.getByRole("button", { name: "Reset graph view" }).click();
+    await expect(hub).toBeFocused();
+    await expect(page.locator('[data-edge="spoke"]')).toHaveCount(categories.length);
   }
-  await page.getByRole("button", { name: "Reset graph view" }).click();
-  await expect(hub).toBeFocused();
-  await expect(page.locator('[data-edge="spoke"]')).toHaveCount(categories.length);
 });
 
 test("dragging a category moves its connected nodes and keeps the center fixed", async ({ page }) => {

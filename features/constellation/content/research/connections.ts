@@ -4,26 +4,26 @@ export const items: PortfolioItem[] = [
   {
     id: "wsn-thesis",
     title: "Wireless sensor networks thesis",
-    description: "Evaluated a sleep scheduling approach that combined DBSCAN clustering with GRU prediction to reduce transmissions in simulated wireless sensor networks.",
+    description: "Investigated energy-efficient wireless sensor networks at KUET under Md. Khorshed Alom, with external advisor Dr. Monir Hossen. Combined DBSCAN clustering, synchronized dual-side GRU prediction, and sleep-awake scheduling in a simulated 100 × 100 m sensor field. The framework sustained over 20,000 rounds, avoided 82.24% of transmissions, and achieved 100% packet delivery. Compared network lifetime, energy, latency, and transmission avoidance against LSTM, LMS-LSTM, and unscheduled GRU baselines.",
     date: "2025"
   },
   {
     id: "dgs-wsn",
     title: "DGS-WSN",
-    description: "IEEE IC3SIS conference paper on energy-efficient data transmission using DBSCAN and GRU-based sleep scheduling.",
-    date: "2026",
+    description: "First-author paper, DGS-WSN: A DBSCAN Enabled GRU Based Sleep Scheduling Framework for Energy Efficient Data Transmission in WSNs, with Rifah Tasnia Joita and Md. Khorshed Alom. Published at the 2026 IEEE International Conference on Computing, Communication, Security and Intelligent Systems (IC3SIS), Kerala, India.",
+    date: "May 2026",
     url: "https://doi.org/10.1109/IC3SIS69949.2026.11608327"
   },
   {
     id: "rise",
     title: "RISE Research Group",
-    description: "Helped curate a 930-image industrial fastener dataset and evaluated YOLO models on clips, rivets, and screws.",
+    description: "Worked with Md Ahsan Kabir to annotate and curate 930 industrial fastener images, convert polygon annotations to YOLO bounding boxes, and audit data quality. Implemented reproducible local comparisons of YOLOv8m, YOLO11m, YOLO12m, and YOLO26m on clip, rivet, and screw detection.",
     date: "2026"
   },
   {
     id: "fastener-detection",
     title: "From Detection to Picking",
-    description: "Research on evaluating YOLO detectors for robotic manipulation of industrial fasteners. Listed as under review in my November 2026 CV.",
+    description: "From Detection to Picking: A Task-Grounded Evaluation of YOLO Detectors for Robotic Manipulation of Industrial Fasteners. Co-authored with MAK Kausik, TA Refat, TB Ovi, and MA Kabir. Submitted to the International Journal of Engineering Science and under review as of November 2026.",
     date: "2026"
   }
 ];
