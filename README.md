@@ -11,7 +11,7 @@ Portfolio project built with Next.js App Router, TypeScript, and Tailwind CSS.
 
 ## Local Development
 
-Use Node 20 (see `.nvmrc`) and install the locked dependencies for the current checkout:
+Use Node 22 (see `.nvmrc`) and install the locked dependencies for the current checkout:
 
 ```bash
 npm ci
@@ -40,6 +40,10 @@ Run checks:
 ```bash
 npm run verify
 ```
+
+## Cloudflare deployment
+
+The production build exports static files to `out/`. Wrangler serves those files locally and deploys them to Cloudflare Workers. Follow the [hosting and deployment guide](docs/free-hosting-and-deployment.md) for account setup and publishing instructions.
 
 ## Agent Bootstrap
 
