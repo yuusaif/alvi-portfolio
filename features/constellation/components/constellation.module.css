@@ -6,7 +6,6 @@
   overflow: hidden;
   color: #fffaf0;
   background: #102c53;
-  font-family: "DM Sans", sans-serif;
 }
 .stage {
   position: absolute;
@@ -72,9 +71,9 @@
   text-shadow: 0 4px 6px rgb(0 0 0 / 0.1), 0 2px 4px rgb(0 0 0 / 0.1);
 }
 .intro h1 {
-  font: 400 clamp(55px, min(7.4vw, 13dvh), 112px)/.98 "Ubuntu Mono", monospace;
-  letter-spacing: -.035em;
-  width: max-content;
+  font-size: clamp(55px, min(7.4vw, 13dvh), 112px);
+  font-weight: 400;
+  line-height: 1;
   margin-inline: auto;
 }
 .intro p { margin-top: 10px; font-size: 19px; font-weight: 500; }
@@ -176,9 +175,11 @@
 }
 .graph[data-expanded="true"] .nodeLabel {
   padding: 8px 16px;
-  font: 400 clamp(26px, 3vw, 42px)/1 "Instrument Serif", Georgia, serif;
+  font-size: clamp(26px, 3vw, 42px);
+  font-weight: 400;
+  line-height: 1;
 }
-.graph[data-expanded="true"] sup { font: 500 12px "DM Sans", sans-serif; top: -.9em; }
+.graph[data-expanded="true"] sup { font-size: 12px; font-weight: 500; top: -.9em; }
 .graph[data-expanded="true"] .satellite {
   width: max-content;
   max-width: min(260px, 29%);
@@ -211,7 +212,6 @@
   padding: 24px clamp(24px, 5vw, 60px) 48px;
   color: #1a3555;
   background: #f8f3e9;
-  font-family: "DM Sans", sans-serif;
   box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
 }
 .drawer :focus-visible { outline: 2px solid #1a3555; outline-offset: 3px; }
@@ -219,7 +219,7 @@
 .back, .close { color: #1a3555; background: none; cursor: pointer; }
 .back { min-height: 44px; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
 .close { width: 44px; height: 44px; margin-left: auto; border: 1px solid #aab5bb; border-radius: 50%; font-size: 25px; line-height: 1; }
-.title { margin: 14px 0 12px; font: 400 clamp(42px, 5vw, 64px)/1 "Instrument Serif", Georgia, serif; letter-spacing: -.035em; }
+.title { margin: 14px 0 12px; font-size: clamp(28px, 3vw, 42px); font-weight: 400; line-height: 1.1; overflow-wrap: anywhere; }
 .title:focus { outline: none; }
 .description { color: #415c70; font-size: 15px; line-height: 1.6; }
 .list { display: flex; flex-direction: column; margin-top: 34px; border-top: 1px solid #b9c5c3; list-style: none; }
@@ -232,10 +232,12 @@
   border-bottom: 1px solid #c7d0cb;
   text-align: left;
   cursor: pointer;
-  font: 400 23px/1.1 "Instrument Serif", Georgia, serif;
+  font-size: 23px;
+  font-weight: 400;
+  line-height: 1.1;
 }
 .list button:hover, .related button:hover, .back:hover { color: #943820; }
-.list b, .list small { margin-left: auto; font: 400 13px "DM Sans", sans-serif; }
+.list b, .list small { margin-left: auto; font-size: 13px; font-weight: 400; }
 .list small + b { margin-left: 0; }
 .empty { margin: 24px 0; color: #415c70; }
 .meta { display: flex; flex-wrap: wrap; gap: 16px; margin: 20px 0; font-size: 14px; }
@@ -257,7 +259,7 @@
 }
 .drawer[data-detail="true"]::backdrop { background: #03102ace; }
 .drawer[data-detail="true"] .drawerTop { margin-bottom: 12px; }
-.drawer[data-detail="true"] .title { font-size: clamp(36px, 5vw, 54px); overflow-wrap: anywhere; }
+.drawer[data-detail="true"] .title { font-size: clamp(28px, 3vw, 42px); }
 .drawer[data-detail="true"] .meta { justify-content: space-between; }
 
 @media (max-width: 920px), (max-height: 600px) {

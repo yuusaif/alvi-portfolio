@@ -1,25 +1,27 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Ubuntu Mono", monospace;
+  --font-mono: "Ubuntu Mono", monospace;
+}
+
 @font-face {
   font-family: "Ubuntu Mono";
   src: url("/afterglow/fonts/ubuntu-mono.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
 }
-@font-face {
-  font-family: "Instrument Serif";
-  src: url("/afterglow/fonts/instrument.woff2") format("woff2");
-  font-display: swap;
+.profile-title {
+  width: 3.85em;
+  max-width: 100%;
 }
-@font-face {
-  font-family: "DM Sans";
-  src: url("/afterglow/fonts/dm.woff2") format("woff2");
-  font-weight: 400;
-  font-display: swap;
-}
-@font-face {
-  font-family: "DM Sans";
-  src: url("/afterglow/fonts/dm-medium.woff2") format("woff2");
-  font-weight: 500;
-  font-display: swap;
+
+.profile-title::before {
+  content: "";
+  display: block;
+  width: 100%;
+  aspect-ratio: 1429 / 371;
+  background-color: currentColor;
+  mask: url("/afterglow/art/saif-alvi-title.png") center / contain no-repeat;
+  print-color-adjust: exact;
 }

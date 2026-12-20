@@ -13,6 +13,7 @@ export default function Home() {
   return (
     <>
       <link rel="preload" as="image" href="/afterglow/scene/dhaka.webp" fetchPriority="high" />
+      <link rel="preload" as="image" href="/afterglow/art/saif-alvi-title.png" />
       <link rel="preload" as="font" type="font/woff2" crossOrigin="anonymous" href="/afterglow/fonts/ubuntu-mono.woff2" />
       <Constellation desktop={positions(false)} mobile={positions(true)} />
     </>

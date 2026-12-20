@@ -236,7 +236,7 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
           onClick={(event) => { if (event.target === event.currentTarget && expanded) showCategory(null); }}
         >
           {!expanded && <div className={styles.intro}>
-            <h1>{profile.name}</h1>
+            <h1 className="profile-title"><span className="sr-only">{profile.name}</span></h1>
             <p>{profile.role}</p>
           </div>}
           <svg className={styles.lines} viewBox={`0 0 ${graphWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true">

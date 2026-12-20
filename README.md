@@ -107,6 +107,8 @@ Add relationships between specific items in `features/constellation/content/conn
 
 Hover over a category or focus it with the keyboard to preview its items. Select the category to center it and fan out its labeled items. Select any item to open its full details and connections. Escape closes the details first, then returns from the category to the overview. You can also select the centered category again or use All categories. Dragging a node moves its neighbors. The animation can be paused and respects the system reduced-motion preference.
 
+The name wordmark uses American Captain by The Fontry, rendered as a PNG under the personal-use artwork license. The site text uses locally hosted Ubuntu Mono. [Font licensing](https://www.thefontry.com/licensing/).
+
 ## Promenade assets
 
 The original skyline, lead characters, and walking frames live in `assets/promenade/`. After changing them or the sprite layout in `features/afterglow/scene/sprites.json`, run `npm run pack:promenade` and include the updated WebP files from `public/afterglow/scene/` with your change. Normal builds use the checked-in files directly.

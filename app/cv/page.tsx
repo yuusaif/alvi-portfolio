@@ -12,7 +12,7 @@ export default function CvPage() {
       <article className="mx-auto max-w-2xl space-y-8">
         <Link prefetch={false} href="/" className="inline-block py-3 underline print:hidden">← Portfolio</Link>
         <header>
-          <h1 className="font-['Instrument_Serif'] text-6xl">{profile.name}</h1>
+          <h1 className="profile-title text-6xl"><span className="sr-only">{profile.name}</span></h1>
           <p className="mt-2 text-lg">{profile.role}</p>
           <p className="mt-4">Dhaka, Bangladesh</p>
         </header>
@@ -21,7 +21,7 @@ export default function CvPage() {
           if (!category) return null;
           return (
             <section key={id} className="border-t border-[#aab5bb] pt-4">
-              <h2 className="font-['Instrument_Serif'] text-3xl">{category.title}</h2>
+              <h2 className="text-3xl">{category.title}</h2>
               <ul className="mt-4 space-y-4">
                 {category.items.map((item) => (
                   <li key={item.id} className="break-inside-avoid">
