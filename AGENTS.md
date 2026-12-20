@@ -22,6 +22,7 @@
 
 - Preserve keyboard accessibility, reduced-motion support, and responsive behavior when modifying the interactive experience.
 - Run checks relevant to the change; use `npm run verify` for the local CI baseline and `npm run test:e2e` after a production build for browser behavior. Report what ran, failed, or could not run.
+- For every change, inspect the relevant CI/CD configuration and verify that the change works with the pipeline. Run applicable checks locally, and when a GitHub Actions or deployment run is available for the change, inspect its result and report failures or any unavailable verification.
 - Use a short task-specific plan for complex or multi-stage work; keep durable architecture decisions in `docs/` when needed.
 - When asked to commit, group changes into small, meaningful commits that are easy to understand and revert independently.
 - Ask before destructive or external actions unless already authorized.
