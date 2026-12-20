@@ -21,4 +21,5 @@
 - Preserve keyboard accessibility, reduced-motion support, and responsive behavior when modifying the interactive experience.
 - Run checks relevant to the change; use `npm run verify` for the local CI baseline and `npm run test:e2e` after a production build for browser behavior. Report what ran, failed, or could not run.
 - Use a short task-specific plan for complex or multi-stage work; keep durable architecture decisions in `docs/` when needed.
+- When asked to commit, group changes into small, meaningful commits that are easy to understand and revert independently.
 - Ask before destructive or external actions unless already authorized.
