@@ -24,19 +24,43 @@ test("shows every category and follows a relationship from the index", async ({ 
   await expect(page.getByRole("dialog", { name: "Learnathon 3.0 runner-up" })).toBeVisible();
 });
 
-test("supports keyboard activation and returns focus", async ({ page }) => {
+test("keyboard activation isolates a category and Escape restores focus one level at a time", async ({ page }) => {
   await page.goto("/");
   const work = page.getByRole("button", { name: label("work") });
-  await work.focus();
-  await page.keyboard.press("Enter");
-  await page.getByRole("button", { name: "Browse Work" }).click();
-  const dialog = page.getByRole("dialog", { name: "Work" });
-  await expect(dialog.getByRole("heading")).toBeFocused();
-  await expect(dialog.getByRole("button", { name: /Software Engineer at Apploye/ })).toBeVisible();
+  await work.press("Enter");
+  await expect(page.getByRole("heading", { name: "Saif Alvi" })).toBeHidden();
+  await expect(page.getByRole("button", { name: label("projects") })).toBeHidden();
+  const job = page.getByRole("button", { name: /Software Engineer at Apploye/ });
+  await job.press("Space");
+  const dialog = page.getByRole("dialog", { name: "Software Engineer at Apploye" });
+  await expect(dialog.getByRole("heading", { name: "Software Engineer at Apploye" })).toBeFocused();
+  await expect(dialog.getByRole("link", { name: "Open link" })).toHaveAttribute("href", "https://apploye.com/");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("button", { name: "Browse Work" })).toBeFocused();
+  await expect(job).toBeFocused();
+  await expect(page.getByRole("button", { name: "Reset graph view" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(work).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Saif Alvi" })).toBeVisible();
+});
+
+test("expanded category labels remain readable and clickable across resizes", async ({ page }) => {
+  await page.goto("/");
+  const work = categories.find(category => category.id === "work")!;
+  const hub = page.getByRole("button", { name: label(work.id) });
+  await hub.click();
+  await expect(page.locator("[data-node]")).toHaveCount(work.items.length + 1);
+  await expect(page.locator('[data-edge="item"]')).toHaveCount(work.items.length);
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    for (const item of work.items) {
+      const title = page.locator(`[data-node="work/${item.id}"]`).getByText(item.title, { exact: true });
+      await expect(title).toBeInViewport({ ratio: 1 });
+      await title.click({ trial: true });
+    }
+  }
+  await page.getByRole("button", { name: "Reset graph view" }).click();
+  await expect(hub).toBeFocused();
+  await expect(page.locator('[data-edge="spoke"]')).toHaveCount(categories.length);
 });
 
 test("dragging a category moves its connected nodes and keeps the center fixed", async ({ page }) => {
@@ -58,49 +82,166 @@ test("dragging a category moves its connected nodes and keeps the center fixed",
   await expect(centerSpoke).toHaveAttribute("x1", initialSpoke!);
   await page.mouse.up();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reset graph view" })).toBeHidden();
+  await expect(page.locator("[data-preview-label]")).toHaveCount(0);
+  await page.waitForTimeout(250);
+  await expect(page.locator("[data-preview-label]")).toHaveCount(0);
+  await page.mouse.move(30, 20);
+  await hub.hover();
+  await expect(page.locator("[data-preview-label]").first()).toBeVisible();
 });
 
-test("works on a small touch screen and offers a readable CV", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
+test("places nodes beside the heading and returns a dragged node from the text", async ({ page }) => {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/");
+    const heading = page.getByRole("heading", { name: "Saif Alvi" });
+    const subtitle = page.getByText("Software engineer & researcher");
+    const subtitleBox = await subtitle.boundingBox();
+    const headingBox = await heading.boundingBox();
+    const hub = page.locator('[data-node="work"]');
+    const other = page.locator('[data-node="research"]');
+    const start = await hub.boundingBox();
+    const right = await other.boundingBox();
+    if (!start || !right || !subtitleBox || !headingBox) throw new Error("Missing graph layout");
+    expect(start.x + start.width).toBeLessThan(headingBox.x);
+    expect(right.x).toBeGreaterThan(headingBox.x + headingBox.width);
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(headingBox.x + headingBox.width / 2, headingBox.y + headingBox.height / 2, { steps: 8 });
+    const moved = await hub.boundingBox();
+    expect(moved && moved.x).toBeGreaterThan(headingBox.x);
+    await page.mouse.up();
+    await expect.poll(async () => (await hub.boundingBox())!.x + (await hub.boundingBox())!.width).toBeLessThan(headingBox.x);
+    await expect(heading).toBeVisible();
+  }
+});
+
+test("a subnode follows the pointer across the heading and eases home on release", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Play animation" })).toBeVisible();
-  await page.getByRole("button", { name: label("education") }).click();
-  const university = page.getByRole("button", { name: /Khulna University/ });
-  await university.click();
-  await expect(page.getByRole("complementary")).toContainText("Electronics and Communication Engineering");
-  await page.keyboard.press("Escape");
-  await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
-  await page.getByRole("link", { name: "CV", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Research", exact: true })).toBeVisible();
+  const node = page.locator('[data-node="projects/kuetx"]');
+  const heading = await page.getByRole("heading", { name: "Saif Alvi" }).boundingBox();
+  const start = await node.boundingBox();
+  if (!heading || !start) throw new Error("Missing graph layout");
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  const x = heading.x + heading.width / 2;
+  const y = heading.y + heading.height / 2;
+  await page.mouse.move(x, y, { steps: 12 });
+  await expect(node).toHaveAttribute("data-dragging", "true");
+  const dragged = await node.boundingBox();
+  expect(Math.abs(dragged!.x + dragged!.width / 2 - x)).toBeLessThan(5);
+  expect(Math.abs(dragged!.y + dragged!.height / 2 - y)).toBeLessThan(5);
+  await page.mouse.up();
+  await page.waitForTimeout(100);
+  const returning = await node.boundingBox();
+  expect(returning!.x).toBeGreaterThan(dragged!.x);
+  await expect.poll(async () => Math.abs((await node.boundingBox())!.x - start.x)).toBeLessThan(8);
+});
+
+test("connected subnodes can follow a dragged hub through the title area", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const hub = page.locator('[data-node="work"]');
+  const satellites = page.locator('[data-node^="work/"]');
+  const title = await page.getByRole("heading", { name: "Saif Alvi" }).boundingBox();
+  const start = await hub.boundingBox();
+  if (!title || !start) throw new Error("Missing graph layout");
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(title.x + title.width / 2, title.y + title.height / 2, { steps: 20 });
+  await expect.poll(async () => {
+    const boxes = await satellites.evaluateAll(nodes => nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height };
+    }));
+    return boxes.some(box => box.x < title.x + title.width && box.x + box.width > title.x &&
+      box.y < title.y + title.height && box.y + box.height > title.y);
+  }).toBe(true);
+  await page.mouse.up();
+  await expect.poll(async () => {
+    const box = await hub.boundingBox();
+    return !!box && (box.x + box.width < title.x || box.x > title.x + title.width ||
+      box.y + box.height < title.y || box.y > title.y + title.height);
+  }).toBe(true);
+});
+
+test.describe("on a small touch screen", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: "reduce" });
+
+  test("opens an item with a tap and offers a readable CV", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Play animation" })).toBeVisible();
+    await page.getByRole("button", { name: label("education") }).tap();
+    await expect(page.locator("[data-node]")).toHaveCount(2);
+    await page.getByRole("button", { name: /Khulna University/ }).tap();
+    const dialog = page.getByRole("dialog", { name: /Khulna University/ });
+    await expect(dialog).toContainText("Electronics and Communication Engineering");
+    await dialog.getByRole("button", { name: "Close" }).tap();
+    await page.getByRole("button", { name: "Reset graph view" }).tap();
+    await expect(page.locator("html")).toHaveJSProperty("scrollWidth", 390);
+    await page.getByRole("link", { name: "CV", exact: true }).tap();
+    await expect(page.getByRole("heading", { name: "Research", exact: true })).toBeVisible();
+  });
 });
 
 test("hover lights the relevant spokes and related items without locking the graph", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const projects = page.getByRole("button", { name: label("projects") });
   const spoke = page.locator('[data-edge="spoke"][data-to="projects"]');
   const unrelated = page.locator('[data-edge="spoke"][data-to="education"]');
-  await projects.hover({ force: true });
+  await projects.hover();
   await expect(spoke).toHaveAttribute("data-hot", "true");
   await expect(unrelated).toHaveAttribute("data-muted", "true");
+  await expect(page.locator('[data-node="education"]')).toHaveCSS("opacity", "0.24");
 
   const kuetx = page.getByRole("button", { name: "KUETx, Projects" });
-  await kuetx.hover({ force: true });
+  await kuetx.hover();
   await expect(kuetx).toHaveAttribute("data-preview", "true");
   await expect(page.locator('[data-edge="relationship"][data-from="projects/kuetx"][data-to="achievements/learnathon"]')).toHaveAttribute("data-hot", "true");
+  const relationship = page.locator('[data-edge="relationship"][data-from="projects/kuetx"][data-to="achievements/learnathon"]');
+  await expect(relationship).toHaveCSS("stroke", "rgb(0, 110, 104)");
+  await expect(page.locator('[data-node="achievements/learnathon"]')).toHaveAttribute("data-muted", "false");
   await page.mouse.move(30, 20);
   await expect(spoke).toHaveAttribute("data-hot", "false");
   await expect(unrelated).toHaveAttribute("data-muted", "false");
   await expect(page.getByRole("complementary")).toHaveCount(0);
 
-  await kuetx.click({ force: true });
-  const selection = page.getByRole("complementary", { name: "KUETx" });
-  await selection.getByRole("button", { name: /Recognized at Learnathon/ }).click();
-  await expect(page.locator('[data-node="achievements/learnathon"]')).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Reset graph view" }).click();
-  await expect(page.getByRole("complementary")).toHaveCount(0);
+  await kuetx.click();
+  const project = page.getByRole("dialog", { name: "KUETx" });
+  await project.getByRole("button", { name: /Recognized at Learnathon/ }).click();
+  await expect(page.getByRole("dialog", { name: "Learnathon 3.0 runner-up" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(kuetx).toBeFocused();
+  await expect(page.locator('[data-edge="spoke"]')).toHaveCount(categories.length);
+});
+
+test("keyboard previews keep long titles clear of the name and category labels", async ({ page }) => {
+  await page.goto("/");
+  for (const viewport of [{ width: 1340, height: 810 }, { width: 701, height: 471 }]) {
+    await page.setViewportSize(viewport);
+    for (const id of ["education/kuet", "achievements/problem-solving", "work/apploye"]) {
+      const node = page.locator(`[data-node="${id}"]`);
+      await node.focus();
+      const title = node.locator("[data-preview-label]");
+      await expect(title).toBeInViewport({ ratio: 1 });
+      const obstructions = await title.evaluate(label => {
+        const a = label.getBoundingClientRect();
+        return Array.from(document.querySelectorAll("header, h1, [data-node][aria-expanded] span"))
+          .filter(element => {
+            const b = element.getBoundingClientRect();
+            return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          })
+          .map(element => element.textContent);
+      });
+      expect(obstructions).toEqual([]);
+    }
+  }
 });
 
 test("loads only still poses until motion is enabled and adds actors on resize", async ({ page }) => {
@@ -165,4 +306,29 @@ test("places mobile categories before the app hydrates", async ({ page }) => {
   resume();
   await expect(page.locator('[data-compact="true"]')).toBeVisible();
   expect(await hub.boundingBox()).toEqual(initial);
+});
+
+test("shows the skyline only at its final framing during startup", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let resume!: () => void;
+  const scripts = new Promise<void>(resolve => { resume = resolve; });
+  await page.route("**/*.js", async route => {
+    await scripts;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const stage = page.locator("main > div").first();
+  await expect(stage).toHaveCSS("background-image", /dhaka\.webp/);
+  await expect(stage).toHaveCSS("background-size", "100% 100%");
+  const fallback = stage.locator("[data-sky-fallback]");
+  const pavement = fallback.locator("div").nth(1);
+  const bounds = await pavement.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.height).toBeCloseTo(Math.min(844 * 79 / 960, 390 * 79 / 510), 0);
+  const sky = stage.locator("canvas").first();
+  resume();
+  await expect.poll(() => sky.evaluate(canvas => {
+    const element = canvas as HTMLCanvasElement;
+    return element.getContext("2d")?.getImageData(0, 0, 1, 1).data[3] ?? 0;
+  })).toBe(255);
 });

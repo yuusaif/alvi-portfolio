@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef, type RefObject } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useFrame } from "@/features/afterglow/scene/use-frame";
 import type { CategoryId } from "../content/types";
 import { buildGraph, graphHeight, graphWidth, step, type Graph, type Pin, type Positions } from "./graph";
@@ -9,7 +9,7 @@ import { buildGraph, graphHeight, graphWidth, step, type Graph, type Pin, type P
 // writes offsets and line endpoints, and only for nodes that actually move.
 function bindGraph(element: HTMLElement, rest: Graph) {
   const nodes = rest.nodes.map(node => ({ ...node }));
-  const graph = { nodes, edges: rest.edges, byId: new Map(nodes.map(node => [node.id, node])) };
+  const graph = { ...rest, nodes, byId: new Map(nodes.map(node => [node.id, node])) };
   const targets = new Map(nodes.map(node => [node.id, {
     node,
     home: rest.byId.get(node.id)!,
@@ -34,7 +34,6 @@ function bindGraph(element: HTMLElement, rest: Graph) {
       const x = (node.x - home.x) * bounds.width / graphWidth;
       const y = (node.y - home.y) * bounds.height / graphHeight;
       button.style.translate = x || y ? `${x}px ${y}px` : "";
-      if (force || (node.x > 760) !== (target.x > 760)) button.dataset.side = node.x > 760 ? "left" : "right";
       target.x = node.x;
       target.y = node.y;
       for (const line of target.starts) {
@@ -60,21 +59,24 @@ function bindGraph(element: HTMLElement, rest: Graph) {
 }
 
 export function useGraph({
-  map, positions, compact, expanded, emphasis, paused, suspended,
+  map, positions, compact, narrow, expanded, emphasis, paused, suspended,
 }: {
   map: RefObject<HTMLDivElement | null>;
   positions: Positions;
   compact: boolean;
+  narrow: boolean;
   expanded: CategoryId | null;
   emphasis: CategoryId | null;
   paused: boolean;
   suspended: boolean;
 }) {
-  const graph = useMemo(() => buildGraph(compact, expanded, expanded ? undefined : positions), [compact, expanded, positions]);
+  const narrowFan = !!expanded && narrow;
+  const graph = useMemo(() => buildGraph(compact, expanded, positions, narrowFan), [compact, expanded, positions, narrowFan]);
   const live = useRef<ReturnType<typeof bindGraph> | null>(null);
   const pin = useRef<Pin | null>(null);
   const accumulator = useRef(0);
   const remaining = useRef(0);
+  const [moving, setMoving] = useState(false);
 
   useLayoutEffect(() => {
     if (!map.current) return;
@@ -89,15 +91,19 @@ export function useGraph({
   }, [map, graph]);
 
   useLayoutEffect(() => {
-    if (paused) live.current?.reset();
+    if (paused) {
+      remaining.current = 0;
+      live.current?.reset();
+    }
   }, [paused]);
 
   // Run the springs at a fixed rate regardless of display refresh rate.
-  // The compact overview has no drifting satellites and rests until dragged.
-  const quiet = compact && !expanded;
-  useFrame(!paused && !suspended, (delta, now) => {
+  // Compact overviews and expanded fans only need frames during drag and recoil.
+  const quiet = compact || !!expanded;
+  useFrame(!paused && !suspended && (!quiet || moving), (delta, now) => {
     const binding = live.current;
-    if (!binding || (quiet && !pin.current && remaining.current <= 0)) return;
+    if (!binding) return;
+    if (quiet && !pin.current && remaining.current <= 0) return setMoving(false);
     accumulator.current += delta * 60;
     const ticks = Math.floor(accumulator.current + .001);
     // Batch slow ambient drift. Keep a full-rate response while interacting.
@@ -108,16 +114,24 @@ export function useGraph({
     }
     if (!pin.current && remaining.current > 0) {
       remaining.current = Math.max(0, remaining.current - ticks);
-      if (quiet && !remaining.current) return binding.reset();
+      if (quiet && !remaining.current) {
+        binding.reset();
+        setMoving(false);
+        return;
+      }
     }
     binding.paint();
   });
 
   function move(id: string, point: { x: number; y: number }) {
-    const node = { x: Math.max(42, Math.min(point.x, 958)), y: Math.max(36, Math.min(point.y, 614)) };
+    const node = {
+      x: Math.max(-graphWidth, Math.min(point.x, graphWidth * 2)),
+      y: Math.max(-graphHeight, Math.min(point.y, graphHeight * 2)),
+    };
     const binding = live.current;
     const target = binding?.graph.byId.get(id);
     if (!binding || !target) return;
+    if (quiet && !pin.current && !paused) setMoving(true);
     pin.current = { id, point: node };
     if (paused) {
       for (let tick = 0; tick < 5; tick++) step(binding.graph, compact, emphasis, null, pin.current);
@@ -131,6 +145,7 @@ export function useGraph({
   function reset() {
     pin.current = null;
     remaining.current = 0;
+    setMoving(false);
     live.current?.reset();
   }
 

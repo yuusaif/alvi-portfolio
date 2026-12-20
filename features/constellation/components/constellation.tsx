@@ -9,6 +9,7 @@ import { categories } from "../content";
 import { connections } from "../content/connections";
 import type { Category, PortfolioItem } from "../content/types";
 import { graphHeight, graphWidth, originId, type Positions } from "./graph";
+import { placePreviews } from "./preview-labels";
 import { useGraph } from "./use-graph";
 import styles from "./constellation.module.css";
 
@@ -36,16 +37,19 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
   const stage = useRef<HTMLDivElement>(null);
   const map = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const inspectorHeading = useRef<HTMLHeadingElement>(null);
+  const zoomFrom = useRef<DOMRect | null>(null);
   const lastTrigger = useRef<HTMLElement | null>(null);
   const drag = useRef<{
     id: string; pointer: number; x: number; y: number;
     startX: number; startY: number; scaleX: number; scaleY: number; moved: boolean;
   } | null>(null);
   const skipClick = useRef(false);
+  const previewSuppressed = useRef(false);
+  const releasePoint = useRef<{ x: number; y: number } | null>(null);
   const hoverExit = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [panel, setPanel] = useState<Panel>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
+  const [expanded, setExpanded] = useState<Category | null>(null);
+  const [reveal, setReveal] = useState(true);
   const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
@@ -55,13 +59,13 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
   const reduced = useReducedMotion();
   const paused = motionOverride ?? reduced;
   const dialogOpen = !!panel;
-  const selectedId = selection?.item ? `${selection.category.id}/${selection.item.id}` : selection?.category.id;
-  const active = dragging ?? hovered ?? focused ?? selectedId;
+  const active = dragging ?? hovered ?? focused;
   const emphasis = active?.split("/")[0] as Category["id"] | undefined;
   const { graph, position, move, release, reset } = useGraph({
     map, positions: compact ? mobile : desktop,
     compact,
-    expanded: compact ? selection?.category.id ?? null : null,
+    narrow: size.width <= 520,
+    expanded: expanded?.id ?? null,
     emphasis: emphasis ?? null,
     paused,
     suspended: dialogOpen,
@@ -69,7 +73,26 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
   const nodes = graph.byId;
   const activeNode = active ? nodes.get(active) : undefined;
   const neighbors = new Set<string>();
-  const linkedLabels = new Set<string>();
+
+  useLayoutEffect(() => {
+    const start = zoomFrom.current;
+    zoomFrom.current = null;
+    const label = map.current?.querySelector<HTMLElement>('[aria-expanded="true"] span');
+    if (!start || !label || paused || reduced) return;
+    const end = label.getBoundingClientRect();
+    const dx = start.x - end.x + (start.width - end.width) / 2;
+    const dy = start.y - end.y + (start.height - end.height) / 2;
+    const animation = label.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(.65)` },
+      { transform: "none" },
+    ], { duration: 290, easing: "cubic-bezier(.2,.8,.24,1)" });
+    return () => animation.cancel();
+  }, [expanded, paused, reduced]);
+
+  useLayoutEffect(() => {
+    if (!stage.current || compact || expanded || !active || dragging) return;
+    return placePreviews(stage.current);
+  }, [active, compact, expanded, dragging, size]);
 
   useEffect(() => () => clearTimeout(hoverExit.current), []);
 
@@ -90,7 +113,6 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
       const other = edge.from === activeNode.id ? edge.to : edge.to === activeNode.id ? edge.from : null;
       if (!other) continue;
       neighbors.add(other);
-      if (edge.kind === "relationship" && linkedLabels.size < 2) linkedLabels.add(other);
     }
   }
 
@@ -106,22 +128,18 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
     setPanel(next);
   }
 
-  function clearSelection(restoreFocus: boolean) {
-    const category = selection?.category.id;
-    setSelection(null);
+  function showCategory(category: Category | null) {
+    clearTimeout(hoverExit.current);
     setHovered(null);
     setFocused(null);
+    setReveal(!paused);
+    setExpanded(category);
     reset();
-    if (restoreFocus && category) {
-      requestAnimationFrame(() => map.current?.querySelector<HTMLButtonElement>(`[data-node="${category}"]`)?.focus());
-    }
-  }
-
-  function select(next: Selection, fromInspector = false) {
-    setHovered(null);
-    setFocused(null);
-    setSelection(next);
-    if (fromInspector) requestAnimationFrame(() => inspectorHeading.current?.focus());
+    // The hub survives both layouts, including when returning from a child.
+    const hub = category ?? expanded;
+    const trigger = map.current?.querySelector<HTMLButtonElement>(`[data-node="${hub?.id}"]`);
+    if (category && trigger) zoomFrom.current = trigger.getBoundingClientRect();
+    trigger?.focus({ preventScroll: true });
   }
 
   function beginDrag(event: PointerEvent<HTMLButtonElement>, id: string) {
@@ -144,6 +162,10 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
     if (!gesture.moved && Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) < 7) return;
     if (!gesture.moved) {
       gesture.moved = true;
+      previewSuppressed.current = true;
+      clearTimeout(hoverExit.current);
+      setHovered(null);
+      setFocused(null);
       setDragging(gesture.id);
     }
     move(gesture.id, {
@@ -158,6 +180,7 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
     drag.current = null;
     if (gesture.moved) {
       skipClick.current = true;
+      releasePoint.current = { x: event.clientX, y: event.clientY };
       setDragging(null);
       release();
     }
@@ -165,42 +188,52 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
 
   return (
     <main className={styles.site}>
-      <div ref={stage} className={styles.stage} data-motion={paused ? "paused" : "live"} onKeyDown={(event) => {
-        if (event.key === "Escape" && selection && !dialogOpen) clearSelection(true);
+      <div ref={stage} className={styles.stage} data-motion={paused ? "paused" : "live"} data-expanded={!!expanded} onKeyDown={(event) => {
+        if (event.key === "Escape" && expanded && !dialogOpen) showCategory(null);
       }}>
         <Promenade size={size} paused={paused || dialogOpen} />
+        {expanded && (
+          <button className={`${styles.indexButton} ${styles.reset}`} type="button" aria-label="Reset graph view"
+            onClick={() => showCategory(null)}>
+            <span aria-hidden="true">←</span> All categories
+          </button>
+        )}
         <header className={styles.header}>
           <Link className={styles.indexButton} href="/cv" prefetch={false}>CV</Link>
           <button className={styles.indexButton} type="button" aria-haspopup="dialog" onClick={(event) => open("index", event.currentTarget)}>
             Index <span aria-hidden="true">↗</span>
           </button>
         </header>
-        <div ref={map} className={styles.graph} data-compact={compact} role="group" aria-label="Portfolio constellation"
+        <div ref={map} className={styles.graph} data-compact={compact} data-expanded={!!expanded}
+          data-reveal={reveal} role="group" aria-label={expanded ? `${expanded.title} constellation` : "Portfolio constellation"}
           onPointerLeave={() => preview(null)}
-          onClick={(event) => { if (event.target === event.currentTarget && selection) clearSelection(false); }}
+          onPointerMove={(event) => {
+            const last = releasePoint.current;
+            if (!previewSuppressed.current || drag.current || !last || event.pointerType === "touch") return;
+            if (Math.hypot(event.clientX - last.x, event.clientY - last.y) < 6) return;
+            previewSuppressed.current = false;
+            releasePoint.current = null;
+            const node = (event.target as Element).closest<HTMLElement>("[data-node]");
+            preview(node?.dataset.node ?? null);
+          }}
+          onClick={(event) => { if (event.target === event.currentTarget && expanded) showCategory(null); }}
         >
-          <div className={styles.intro}>
-            <h1>{profile.givenName} <em>{profile.familyName}</em></h1>
+          {!expanded && <div className={styles.intro}>
+            <h1>{profile.givenName} {profile.familyName}</h1>
             <p>{profile.role}</p>
-          </div>
+          </div>}
           <svg className={styles.lines} viewBox={`0 0 ${graphWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true">
-            <defs>
-              <mask id="constellation-title-space" maskUnits="userSpaceOnUse" x="0" y="0" width={graphWidth} height={graphHeight}>
-                <rect width={graphWidth} height={graphHeight} fill="white" />
-                {!compact && <rect x="310" y="142" width="380" height="152" rx="14" fill="#999" />}
-              </mask>
-            </defs>
-            <g mask={compact ? undefined : "url(#constellation-title-space)"}>
+            <g>
               {graph.edges.map(({ from, to, kind }) => {
                 const a = nodes.get(from)!;
                 const b = nodes.get(to)!;
                 const hot = !!activeNode && (
-                  (neighbors.has(from) && neighbors.has(to)) ||
-                  (from === originId && to === activeNode.category) ||
-                  (activeNode.kind === "hub" && kind === "relationship" && (neighbors.has(from) || neighbors.has(to)))
+                  (from === activeNode.id || to === activeNode.id) ||
+                  (from === originId && to === activeNode.category)
                 );
                 return (
-                  <line key={`${from}:${to}`} x1={coordinate(a.x)} y1={coordinate(a.y)} x2={coordinate(b.x)} y2={coordinate(b.y)}
+                  <line key={`${expanded ? "focus" : "map"}:${from}:${to}`} x1={coordinate(a.x)} y1={coordinate(a.y)} x2={coordinate(b.x)} y2={coordinate(b.y)}
+                    style={{ transformOrigin: `${coordinate(a.x)}px ${coordinate(a.y)}px` }}
                     data-edge={kind} data-from={from} data-to={to} data-hot={hot} data-muted={!!activeNode && !hot} />
                 );
               })}
@@ -208,26 +241,37 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
           </svg>
           {graph.nodes.map((node) => {
             const small = mobile[node.id];
+            const parent = nodes.get(node.kind === "item" ? node.category! : originId);
+
             const position = {
               left: `${coordinate(node.x / graphWidth * 100)}%`, top: `${coordinate(node.y / graphHeight * 100)}%`,
-              "--compact-x": small && `${coordinate(small[0] / graphWidth * 100)}%`,
-              "--compact-y": small && `${coordinate(small[1] / graphHeight * 100)}%`,
+              "--from-x": parent && `${coordinate((parent.x - node.x) / graphWidth * 100)}cqw`,
+              "--from-y": parent && `${coordinate((parent.y - node.y) / graphHeight * 100)}cqh`,
+              "--compact-x": small && `${coordinate(small[0] / graphWidth * 100)}cqw`,
+              "--compact-y": small && `${coordinate(small[1] / graphHeight * 100)}cqh`,
             } as CSSProperties;
             if (node.kind === "origin") return <span key={node.id} className={styles.origin} style={position} aria-hidden="true" />;
             const category = categoryById.get(node.category!)!;
             const hub = node.kind === "hub";
             const item = allItems.get(node.id)?.item;
+            const previewLabel = !expanded && !dragging && neighbors.has(node.id);
             const name = hub ? `${category.title}, ${category.items.length} items` : `${item?.title}, ${category.title}`;
             return (
               <button
                 key={node.id} type="button" className={hub ? styles.hub : styles.satellite} style={position}
-                data-node={node.id} data-side={node.x > 760 ? "left" : "right"}
+                data-node={node.id}
                 data-emphasis={neighbors.has(node.id)} data-muted={!!activeNode && !neighbors.has(node.id)}
-                data-dragging={dragging === node.id} data-preview={active === node.id} data-linked-label={!compact && linkedLabels.has(node.id)}
-                aria-label={name} aria-pressed={selectedId === node.id}
-                onPointerEnter={(event) => { if (event.pointerType !== "touch") preview(node.id); }}
+                data-dragging={dragging === node.id} data-preview={active === node.id} data-linked-label={!hub && previewLabel && active !== node.id}
+                aria-label={name} aria-expanded={hub ? !!expanded : undefined} aria-haspopup={hub ? undefined : "dialog"}
+                onPointerEnter={(event) => { if (event.pointerType !== "touch" && !previewSuppressed.current) preview(node.id); }}
                 onPointerLeave={() => preview(null)}
-                onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setFocused(node.id); }} onBlur={() => setFocused(null)}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(":focus-visible")) {
+                    setHovered(null);
+                    setFocused(node.id);
+                  }
+                }}
+                onBlur={() => setFocused(null)}
                 onPointerDown={(event) => beginDrag(event, node.id)}
                 onPointerMove={dragNode}
                 onPointerUp={endDrag}
@@ -238,53 +282,45 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
                     skipClick.current = false;
                     return;
                   }
-                  if (selectedId === node.id) clearSelection(false);
-                  else select({ category, item });
+                  if (item) open({ category, item }, event.currentTarget);
+                  else showCategory(expanded ? null : category);
                 }}
               >
-                <span className={styles.dot} aria-hidden="true" />
+                {!hub && !expanded && <span className={styles.dot} data-dot="" aria-hidden="true" />}
                 {hub
                   ? <span className={styles.nodeLabel}>{category.title}<sup>{category.items.length}</sup></span>
-                  : <span className={styles.itemLabel} aria-hidden="true">{item?.title}</span>}
+                  : <span className={styles.itemLabel} data-preview-label={previewLabel || undefined} aria-hidden="true">{item?.title}</span>}
               </button>
             );
           })}
         </div>
-        {selection && (
-          <aside className={styles.inspector} aria-labelledby="constellation-selection">
-            <div className={styles.inspectorHeader}>
-              <h2 id="constellation-selection" tabIndex={-1} ref={inspectorHeading}>
-                {selection.item?.title ?? selection.category.title}
-              </h2>
-              <button type="button" className={styles.reset} aria-label="Reset graph view" onClick={() => clearSelection(true)}>×</button>
-            </div>
-            <p>{selection.item?.description ?? selection.category.description}</p>
-            <div className={styles.inspectorActions}>
-              {selection.item && (
-                <button type="button" onClick={() => select({ category: selection.category }, true)}>← {selection.category.title}</button>
-              )}
-              <button type="button" aria-haspopup="dialog" onClick={(event) => open(selection, event.currentTarget)}>
-                {selection.item ? "View details" : `Browse ${selection.category.title}`} <span aria-hidden="true">↗</span>
-              </button>
-            </div>
-            {selection.item && <Related selection={selection} open={(next) => select(next, true)} />}
-          </aside>
-        )}
         <button className={styles.motion} type="button" aria-label={paused ? "Play animation" : "Pause animation"}
-          onClick={() => { if (!paused) reset(); setMotionOverride(!paused); }}>
+          onClick={() => {
+            if (!paused) {
+              reset();
+              setReveal(false);
+            }
+            setMotionOverride(!paused);
+          }}>
           <span aria-hidden="true">{paused ? "▶" : "Ⅱ"}</span>
         </button>
       </div>
 
-      <dialog ref={drawer} className={styles.drawer} aria-labelledby="panel-title" aria-describedby="panel-description"
+      <dialog ref={drawer} className={styles.drawer} data-detail={!!panel && panel !== "index" && !!panel.item} aria-labelledby="panel-title" aria-describedby="panel-description"
         onClose={() => {
           setPanel(null);
-          lastTrigger.current?.focus({ preventScroll: true });
+          const trigger = lastTrigger.current;
+          if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+          else if (trigger?.dataset.node) {
+            const hub = trigger.dataset.node.split("/")[0];
+            map.current?.querySelector<HTMLButtonElement>(`[data-node="${hub}"]`)?.focus({ preventScroll: true });
+          }
         }}
         onClick={(event) => {
-          if (event.target === event.currentTarget && event.clientX < event.currentTarget.getBoundingClientRect().left) {
-            event.currentTarget.close();
-          }
+          if (event.target !== event.currentTarget) return;
+          const bounds = event.currentTarget.getBoundingClientRect();
+          if (event.clientX < bounds.left || event.clientX > bounds.right ||
+              event.clientY < bounds.top || event.clientY > bounds.bottom) event.currentTarget.close();
         }}
       >
         <div className={styles.drawerTop}>

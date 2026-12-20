@@ -106,7 +106,7 @@ Each category has a `connections.ts` file in `features/constellation/content/<ca
 
 Add relationships between specific items in `features/constellation/content/connections.ts`. Reference each item as `category-id/item-id`, and provide a human-readable `label`. Category-to-item links are generated automatically. Relationships whose endpoints do not exist are not drawn; `npm run check:content` checks those references and content IDs. The portfolio includes selected public details from GitHub, LinkedIn, and the CV. The CV page is a print-friendly summary drawn from the category entries.
 
-The spring simulation lives in `features/constellation/components/graph.ts`. The `use-graph.ts` hook connects it to the interface. Hover or focus a node to preview its neighborhood. Select a hub or item to keep exploring in the graph, and use Escape or the reset control to return to the overview. Dragging moves the connected nodes through the springs. On compact screens, selecting a hub opens its cluster in the map. Motion respects the system reduced-motion preference and can be paused. Existing Afterglow artwork, promenade, and fonts are reused.
+Hover over a category or focus it with the keyboard to preview its items. Select the category to center it and fan out its labeled items. Select any item to open its full details and connections. Escape closes the details first, then returns from the category to the overview. You can also select the centered category again or use All categories. Dragging a node moves its neighbors. The animation can be paused and respects the system reduced-motion preference.
 
 ## Promenade assets
 
