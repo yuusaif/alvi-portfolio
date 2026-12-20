@@ -130,6 +130,12 @@
 }
 
 @font-face {
+  font-family: "Ubuntu Mono";
+  src: url("/afterglow/fonts/ubuntu-mono.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
   font-family: "Instrument Serif";
   src: url("/afterglow/fonts/instrument.woff2") format("woff2");
   font-display: swap;
