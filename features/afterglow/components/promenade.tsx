@@ -72,6 +72,10 @@ export const Promenade = memo(function Promenade({ size, paused }: { size: Size;
 
   return (
     <>
+      <div className={styles.skyFallback} data-sky-fallback="" aria-hidden="true">
+        <div className={styles.skyFallbackScene} />
+        <div className={styles.skyFallbackPavement} />
+      </div>
       <canvas ref={skyline} className={styles.sky} aria-hidden="true" />
       <canvas ref={street} className={styles.street} role="img" aria-label="Pedestrians and cats pass a young man and a robot on a Dhaka promenade at sunset." />
     </>
