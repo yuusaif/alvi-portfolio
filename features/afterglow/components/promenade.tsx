@@ -9,8 +9,6 @@ import styles from "./scene.module.css";
 
 const source = (name: string) => `/afterglow/${name === "grain" ? "art" : "scene"}/${name}.webp`;
 
-// Decode independently so one slow or missing layer never delays the others.
-// Keep decoded images across pause/resume and viewport changes.
 function useSceneImage(name: string, needed = true) {
   const [image, setImage] = useState<HTMLImageElement>();
   useEffect(() => {
@@ -18,7 +16,7 @@ function useSceneImage(name: string, needed = true) {
     let mounted = true;
     void loadImage(source(name)).then(result => {
       if (mounted) setImage(result);
-    }).catch(() => {}); // Fall back to the CSS sky and available actors.
+    }).catch(() => {});
     return () => { mounted = false; };
   }, [name, needed, image]);
   return image;
@@ -54,7 +52,6 @@ export const Promenade = memo(function Promenade({ size, paused }: { size: Size;
   useEffect(() => {
     if (!layout || !street.current || !shadow.current) return;
     const strip = size.height * .3;
-    // Avoid upscaling the moving layer far beyond the resolution of its sprites.
     const ratio = Math.min(pixelRatio(size), Math.max(1, 1.25 / layout.unit));
     const ctx = resizeCanvas(street.current, { width: size.width, height: strip }, ratio);
     if (ctx) {

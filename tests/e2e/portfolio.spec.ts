@@ -92,7 +92,7 @@ test("dragging a category moves its connected nodes and keeps the center fixed",
 });
 
 test("places nodes beside the heading and returns a dragged node from the text", async ({ page }) => {
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }, { width: 320, height: 568 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     await page.goto("/");
     const heading = page.getByRole("heading", { name: "Saif Alvi" });
@@ -106,6 +106,11 @@ test("places nodes beside the heading and returns a dragged node from the text",
     if (!start || !right || !subtitleBox || !headingBox) throw new Error("Missing graph layout");
     expect(start.x + start.width).toBeLessThan(headingBox.x);
     expect(right.x).toBeGreaterThan(headingBox.x + headingBox.width);
+    for (const node of [start, right]) {
+      const overlapsSubtitle = node.x < subtitleBox.x + subtitleBox.width && node.x + node.width > subtitleBox.x &&
+        node.y < subtitleBox.y + subtitleBox.height && node.y + node.height > subtitleBox.y;
+      expect(overlapsSubtitle).toBe(false);
+    }
     await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
     await page.mouse.down();
     await page.mouse.move(headingBox.x + headingBox.width / 2, headingBox.y + headingBox.height / 2, { steps: 8 });
@@ -115,6 +120,50 @@ test("places nodes beside the heading and returns a dragged node from the text",
     await expect.poll(async () => (await hub.boundingBox())!.x + (await hub.boundingBox())!.width).toBeLessThan(headingBox.x);
     await expect(heading).toBeVisible();
   }
+});
+
+test("keeps keyboard focus on the category when its overview items are hidden on resize", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.locator('[data-node="projects/kuetx"]').focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('[data-node="projects"]')).toBeFocused();
+  await expect(page.locator('[data-node="projects/kuetx"]')).toHaveCount(0);
+});
+
+test("keeps drags aligned on resize and clears a drag when its item disappears", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const hub = page.locator('[data-node="work"]');
+  const start = (await hub.boundingBox())!;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(270, 240, { steps: 8 });
+  await expect(hub).toHaveAttribute("data-dragging", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('[data-compact="true"]')).toBeVisible();
+  await page.mouse.move(180, 400, { steps: 8 });
+  const dragged = (await hub.boundingBox())!;
+  expect(Math.abs(dragged.x + dragged.width / 2 - 180)).toBeLessThan(5);
+  expect(Math.abs(dragged.y + dragged.height / 2 - 400)).toBeLessThan(5);
+  await page.mouse.up();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const item = page.locator('[data-node="projects/kuetx"]');
+  await expect(item).toBeVisible();
+  const itemStart = (await item.boundingBox())!;
+  await page.mouse.move(itemStart.x + itemStart.width / 2, itemStart.y + itemStart.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(itemStart.x + itemStart.width / 2 - 40, itemStart.y + itemStart.height / 2 + 30, { steps: 4 });
+  await expect(item).toHaveAttribute("data-dragging", "true");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(item).toHaveCount(0);
+  await page.mouse.up();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(item).toBeVisible();
+  await expect(page.locator('[data-dragging="true"]')).toHaveCount(0);
+  await hub.hover();
+  await expect(hub).toHaveAttribute("data-preview", "true");
 });
 
 test("a subnode follows the pointer across the heading and eases home on release", async ({ page }) => {

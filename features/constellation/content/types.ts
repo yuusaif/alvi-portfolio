@@ -15,5 +15,4 @@ export type Category = {
   items: PortfolioItem[];
 };
 
-// Item references use "category-id/item-id" (for example, "profiles/github").
 export type Connection = { from: string; to: string; label: string };

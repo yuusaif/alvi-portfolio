@@ -4,8 +4,6 @@ function overlaps(a: Box, b: Box) {
   return a.right + 6 > b.left && a.left - 6 < b.right && a.bottom + 6 > b.top && a.top - 6 < b.bottom;
 }
 
-// Measure once per preview or resize, never in the spring loop. Labels move
-// with their button. Give the active item first choice of the available space.
 export function placePreviews(stage: HTMLElement) {
   const occupied: Box[] = Array.from(
     stage.querySelectorAll("header, h1, h1 + p, [data-node][aria-expanded] span"),
@@ -31,7 +29,6 @@ export function placePreviews(stage: HTMLElement) {
       const box = { left, top, right: left + width, bottom: top + height };
       if (!occupied.some(other => overlaps(box, other))) candidates.push(box);
     }
-    // Search outward only if a long title cannot fit beside its point.
     for (let gap = 16; gap <= (primary ? 112 : 16); gap += 12) {
       add(x + gap, y - height / 2);
       add(x - width - gap, y - height / 2);
@@ -42,8 +39,6 @@ export function placePreviews(stage: HTMLElement) {
       }
       if (candidates.length) break;
     }
-    // A secondary preview can be omitted in crowded areas. The selected
-    // item's title always has priority over nearby dots.
     const free = candidates.find(box => !dots.some(dot => overlaps(box, dot)));
     const placement = free ?? (primary && candidates[0]);
     if (placement) {

@@ -9,7 +9,6 @@ export default defineConfig({
     baseURL,
     reducedMotion: "reduce",
     trace: "retain-on-failure",
-    // Managed environments can supply a local Chromium binary.
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE },
   },
   webServer: {

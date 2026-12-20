@@ -6,7 +6,6 @@ const input = process.argv[2];
 if (!input) throw new Error("Run via scripts/agent-bootstrap.sh");
 const output = join(root, ".agent-context");
 mkdirSync(output, { recursive: true });
-// Git supplies one consistent inventory of tracked and non-ignored untracked files.
 const files = [...new Set(readFileSync(join(input, "files"), "utf8").split("\0").filter(Boolean))]
   .filter((path) => { try { return statSync(join(root, path)).isFile(); } catch { return false; } }).sort();
 const markdown = files.filter((path) => path.endsWith(".md"));

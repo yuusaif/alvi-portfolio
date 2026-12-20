@@ -9,7 +9,6 @@ if [ "$#" -eq 0 ] || [ -z "${*// /}" ]; then
   echo 'Usage: npm run agent:lookup -- "<literal keywords>"' >&2
   exit 2
 fi
-# Each whitespace-separated term is a literal, case-insensitive OR match.
 read -r -a terms <<< "$*"
 args=()
 for term in "${terms[@]}"; do args+=(-e "$term"); done

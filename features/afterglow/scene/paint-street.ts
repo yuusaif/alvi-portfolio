@@ -3,6 +3,10 @@ import sprites from "./sprites.json";
 
 export type StreetArt = Partial<Record<"walkers-0" | "walkers-1" | "poses" | "robot" | "saif", HTMLImageElement>>;
 
+const skylineFraction = 979 / 1024;
+const waterBottom = 930 / 979;
+const waterHeight = 222 / 979;
+
 const reflections = Array.from({ length: 74 }, (_, i) => ({
   x: 1054 / 1536 + Math.sin(i * 2.71) * .032 + Math.cos(i * 7.34) * .015,
   y: (i * 13 % 47 + 6) / 222,
@@ -13,12 +17,12 @@ export function paintSky(ctx: CanvasRenderingContext2D, layout: StreetLayout, im
   const { width, height, curb } = layout;
   ctx.imageSmoothingQuality = "high";
 
-  // Preserve the whole illustration and give the sidewalk room for the cast.
-  // The CSS fallback uses the same slices before canvas initialization.
-  ctx.drawImage(image, 0, 0, 1536, 979, 0, 0, width, curb);
-  ctx.drawImage(image, 0, 979, 1536, 45, 0, curb, width, height - curb);
+  const sourceWidth = image.naturalWidth;
+  const sourceHeight = image.naturalHeight;
+  const skylineHeight = sourceHeight * skylineFraction;
+  ctx.drawImage(image, 0, 0, sourceWidth, skylineHeight, 0, 0, width, curb);
+  ctx.drawImage(image, 0, skylineHeight, sourceWidth, sourceHeight - skylineHeight, 0, curb, width, height - curb);
 
-  // Blend the texture once per skyline resize, outside the animation loop.
   const texture = grain && ctx.createPattern(grain, "repeat");
   if (texture) {
     ctx.save();
@@ -48,8 +52,8 @@ export function paintStreet(ctx: CanvasRenderingContext2D, layout: StreetLayout,
   const { width, height, unit, curb, leads, leadFeet, actors } = layout;
   ctx.clearRect(0, height * .7, width, height * .3);
   ctx.imageSmoothingQuality = "low";
-  const surface = curb - 51 * unit;
-  const reflectionHeight = Math.min(surface * .30, Math.max(width * .155, 140 * unit));
+  const surface = curb * waterBottom;
+  const reflectionHeight = curb * waterHeight;
   const phase = seconds * Math.PI / 8;
   ctx.fillStyle = "#fffbc9";
   for (let index = 0; index < reflections.length; index++) {

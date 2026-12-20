@@ -1,4 +1,3 @@
-// Kept independent of the application so the same rules can be tested with fixtures.
 export function validateContent(categories, connections) {
   const errors = [];
   const categoryIds = new Set();

@@ -1,4 +1,3 @@
-// Rebuild the delivery assets from the original WebP artwork with Node and sharp.
 import { readFile, mkdir } from "node:fs/promises";
 import sharp from "sharp";
 
@@ -12,8 +11,6 @@ for (const name of ["dhaka", "saif", "robot"]) {
   await image.webp({ quality: name === "dhaka" ? 80 : 88, effort: 6 }).toFile(`${output}/${name}.webp`);
 }
 
-// Each source cell is 176×200. Drop 34 transparent columns from each side
-// before scaling, retaining the center and a gutter between adjacent frames.
 const rows = [];
 for (let sheet = 0; sheet < 4; sheet++) {
   const { data, info } = await sharp(`${art}/walkers-${sheet}.webp`).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -37,7 +34,6 @@ async function pack(name, data, columns, count) {
 for (const [index, group] of groups.entries()) {
   await pack(`walkers-${index}`, group.map(row => rows[row]), frames, group.length);
 }
-// A single pose per actor is sufficient when the visitor prefers reduced motion.
 const poses = rows.map((row, index) => {
   const frame = (index * 7 + 2) % frames;
   return Buffer.concat(Array.from({ length: height }, (_, y) => {

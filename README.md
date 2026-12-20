@@ -1,6 +1,6 @@
 # Alvi Portfolio
 
-Portfolio project built with Next.js App Router, TypeScript, Tailwind CSS, and `shadcn/ui`.
+Portfolio project built with Next.js App Router, TypeScript, and Tailwind CSS.
 
 ## Stack
 
@@ -8,7 +8,6 @@ Portfolio project built with Next.js App Router, TypeScript, Tailwind CSS, and `
 - TypeScript
 - ESLint
 - Tailwind CSS
-- shadcn/ui
 
 ## Local Development
 

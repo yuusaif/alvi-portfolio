@@ -20,3 +20,8 @@ export const categories: Category[] = [
   { id: "achievements", title: "Achievements", description: "Milestones, recognition, and credentials.", items: achievements },
   { id: "education", title: "Education", description: "Learning, studies, and experiences that shaped the journey.", items: education },
 ];
+
+export const profile = {
+  name: "Saif Alvi",
+  role: "Software Engineer & Researcher",
+};

@@ -1,5 +1,4 @@
 export type Size = { width: number; height: number };
-export type Point = { x: number; y: number };
 
 export function resizeCanvas(canvas: HTMLCanvasElement, size: Size, ratio: number) {
   const width = Math.round(size.width * ratio);
@@ -23,6 +22,3 @@ export async function loadImage(source: string) {
   await image.decode();
   return image;
 }
-
-export const clamp = (value: number, min: number, max: number) =>
-  Math.min(Math.max(value, min), Math.max(min, max));

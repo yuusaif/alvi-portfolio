@@ -1,7 +1,6 @@
 import type { Size } from "./canvas";
 import sprites from "./sprites.json";
 
-// Each row describes height, depth into the promenade, starting position, and gait cadence.
 const cast = [
   [121, .20, .019, 19], [147, .78, .088, 15], [161, .84, .181, 17],
   [96, .14, .225, 20], [132, .31, .287, 14], [143, .39, .427, 18],
@@ -36,7 +35,6 @@ export function streetLayout({ width, height }: Size) {
   });
 
   if (count !== 9 && count !== 20) {
-    // Choose an opening offset that makes both leads easier to see.
     let minimumCost = Infinity;
     let offset = 0;
     for (let sample = -25; sample <= 25; sample++) {

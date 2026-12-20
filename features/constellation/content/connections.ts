@@ -1,6 +1,5 @@
 import type { Connection } from "./types";
 
-// Endpoints use category-id/item-id. The label reads from the source to the target.
 export const connections: Connection[] = [
   { from: "projects/kuetx", to: "work/geeky-solutions", label: "Built during" },
   { from: "projects/kuetx", to: "friends/imamul-islam-ifti", label: "Built with" },

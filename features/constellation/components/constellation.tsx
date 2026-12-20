@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { useReducedMotion, useStageSize } from "@/features/afterglow/scene/use-stage";
 import { Promenade } from "@/features/afterglow/components/promenade";
-import { profile } from "@/features/afterglow/content/portfolio";
-import { categories } from "../content";
+import { categories, profile } from "../content";
 import { connections } from "../content/connections";
 import type { Category, PortfolioItem } from "../content/types";
 import { graphHeight, graphWidth, originId, type Positions } from "./graph";
@@ -16,7 +15,6 @@ import styles from "./constellation.module.css";
 type Selection = { category: Category; item?: PortfolioItem };
 type Panel = Selection | "index" | null;
 const categoryById = new Map(categories.map((category) => [category.id, category]));
-// Keep server and browser attributes identical despite floating-point rounding differences.
 const coordinate = (value: number) => value.toFixed(3);
 const allItems = new Map<string, { category: Category; item: PortfolioItem }>(
   categories.flatMap((category) => category.items.map((item) => [`${category.id}/${item.id}`, { category, item }])),
@@ -41,7 +39,7 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
   const lastTrigger = useRef<HTMLElement | null>(null);
   const drag = useRef<{
     id: string; pointer: number; x: number; y: number;
-    startX: number; startY: number; scaleX: number; scaleY: number; moved: boolean;
+    offsetX: number; offsetY: number; moved: boolean;
   } | null>(null);
   const skipClick = useRef(false);
   const previewSuppressed = useRef(false);
@@ -73,6 +71,24 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
   const nodes = graph.byId;
   const activeNode = active ? nodes.get(active) : undefined;
   const neighbors = new Set<string>();
+
+  if (dragging && !nodes.has(dragging)) setDragging(null);
+  if (hovered && !nodes.has(hovered)) setHovered(null);
+
+  useLayoutEffect(() => {
+    const gesture = drag.current;
+    if (!gesture || nodes.has(gesture.id)) return;
+    drag.current = null;
+    skipClick.current = gesture.moved;
+    previewSuppressed.current = false;
+    releasePoint.current = null;
+  }, [nodes]);
+
+  useLayoutEffect(() => {
+    if (!focused || nodes.has(focused) || document.activeElement !== document.body) return;
+    const categoryId = focused.split("/")[0];
+    map.current?.querySelector<HTMLButtonElement>(`[data-node="${categoryId}"]`)?.focus({ preventScroll: true });
+  }, [focused, nodes]);
 
   useLayoutEffect(() => {
     const start = zoomFrom.current;
@@ -135,7 +151,6 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
     setReveal(!paused);
     setExpanded(category);
     reset();
-    // The hub survives both layouts, including when returning from a child.
     const hub = category ?? expanded;
     const trigger = map.current?.querySelector<HTMLButtonElement>(`[data-node="${hub?.id}"]`);
     if (category && trigger) zoomFrom.current = trigger.getBoundingClientRect();
@@ -147,10 +162,11 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
     if (event.button !== 0 || !event.isPrimary || !map.current) return;
     const node = position(id);
     if (!node) return;
-    const { width, height } = map.current.getBoundingClientRect();
+    const { left, top, width, height } = map.current.getBoundingClientRect();
     drag.current = {
       id, pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      startX: node.x, startY: node.y, scaleX: graphWidth / width, scaleY: graphHeight / height,
+      offsetX: event.clientX - (left + node.x * width / graphWidth),
+      offsetY: event.clientY - (top + node.y * height / graphHeight),
       moved: false,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -168,9 +184,10 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
       setFocused(null);
       setDragging(gesture.id);
     }
+    const { left, top, width, height } = map.current.getBoundingClientRect();
     move(gesture.id, {
-      x: gesture.startX + (event.clientX - gesture.x) * gesture.scaleX,
-      y: gesture.startY + (event.clientY - gesture.y) * gesture.scaleY,
+      x: (event.clientX - left - gesture.offsetX) * graphWidth / width,
+      y: (event.clientY - top - gesture.offsetY) * graphHeight / height,
     });
   }
 
@@ -204,7 +221,7 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
             Index <span aria-hidden="true">↗</span>
           </button>
         </header>
-        <div ref={map} className={styles.graph} data-compact={compact} data-expanded={!!expanded}
+        <div ref={map} className={styles.graph} data-measured={size.width > 0} data-compact={compact} data-expanded={!!expanded}
           data-reveal={reveal} role="group" aria-label={expanded ? `${expanded.title} constellation` : "Portfolio constellation"}
           onPointerLeave={() => preview(null)}
           onPointerMove={(event) => {
@@ -219,7 +236,7 @@ export function Constellation({ desktop, mobile }: { desktop: Positions; mobile:
           onClick={(event) => { if (event.target === event.currentTarget && expanded) showCategory(null); }}
         >
           {!expanded && <div className={styles.intro}>
-            <h1>{profile.givenName} {profile.familyName}</h1>
+            <h1>{profile.name}</h1>
             <p>{profile.role}</p>
           </div>}
           <svg className={styles.lines} viewBox={`0 0 ${graphWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true">

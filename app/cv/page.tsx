@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { categories } from "@/features/constellation/content";
+import { categories, profile } from "@/features/constellation/content";
 
 export const metadata: Metadata = { title: "Saif Alvi · Curriculum Vitae" };
 
@@ -12,8 +12,8 @@ export default function CvPage() {
       <article className="mx-auto max-w-2xl space-y-8">
         <Link prefetch={false} href="/" className="inline-block py-3 underline print:hidden">← Portfolio</Link>
         <header>
-          <h1 className="font-['Instrument_Serif'] text-6xl">Saif Alvi</h1>
-          <p className="mt-2 text-lg">Software Engineer & Researcher</p>
+          <h1 className="font-['Instrument_Serif'] text-6xl">{profile.name}</h1>
+          <p className="mt-2 text-lg">{profile.role}</p>
           <p className="mt-4">Dhaka, Bangladesh</p>
         </header>
         {sections.map((id) => {

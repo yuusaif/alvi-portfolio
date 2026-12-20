@@ -27,7 +27,6 @@ const homes: Record<CategoryId, [number, number]> = {
   resources: [306, 492], achievements: [166, 402], education: [310, 290],
 };
 
-// Stagger compact hubs so the spokes no longer run through a column of labels.
 const compactHomes: Record<CategoryId, [number, number]> = {
   work: [100, 76], research: [900, 76], projects: [840, 242],
   friends: [835, 415], profiles: [825, 572], hobbies: [500, 600],
@@ -36,8 +35,6 @@ const compactHomes: Record<CategoryId, [number, number]> = {
 
 function radialPoint(index: number, count: number, narrow: boolean): Point {
   if (narrow) {
-    // Leave the center row for the hub. Each fan fits two wrapped labels
-    // per row, with a lone label centered at the outer edge.
     const top = Math.ceil(count / 2);
     const above = index < top;
     const total = above ? top : count - top;
@@ -52,7 +49,6 @@ function radialPoint(index: number, count: number, narrow: boolean): Point {
     };
   }
 
-  // Widen the ellipse near the poles to leave room for horizontal labels.
   const angle = (index + (count === 2 || count === 4 ? .5 : 0)) * Math.PI * 2 / count;
   const horizontal = Math.sin(angle);
   return {
@@ -116,8 +112,6 @@ export function step(
 
   for (const node of nodes) {
     if (expanded) {
-      // Expanded nodes already have collision-free homes. Only the springs
-      // connecting a dragged node and its neighbors should displace them.
       node.vx += (node.home.x - node.x) * .06;
       node.vy += (node.home.y - node.y) * .06;
       continue;
@@ -130,15 +124,12 @@ export function step(
     node.vy += (node.home.y - node.y) * strength + lift;
     const rest = restingPositions?.get(node.id);
     if (rest && !pinned) {
-      // Tether each node to its settled position so idle motion cannot accumulate.
       const tether = hub ? .10 : .028;
       node.vx += (rest.x - node.x) * tether;
       node.vy += (rest.y - node.y) * tether;
-      // The resting point is outside the title. A stronger pull clears it
-      // after release without interrupting the spring motion.
       const titleLeft = compact ? 270 : 310;
       const titleBottom = compact ? 145 : 190;
-      if (!expanded && node.x > titleLeft && node.x < graphWidth - titleLeft && node.y < titleBottom) {
+      if (node.x > titleLeft && node.x < graphWidth - titleLeft && node.y < titleBottom) {
         node.vx += (rest.x - node.x) * .02;
         node.vy += (rest.y - node.y) * .02;
       }
@@ -178,7 +169,6 @@ export function step(
       node.x = clamp(node.x, 30, graphWidth - 30);
       node.y = clamp(node.y, 30, graphHeight - 30);
     }
-    // Keep unpinned nodes outside the title area.
     const titleLeft = compact ? 270 : 310;
     const titleRight = graphWidth - titleLeft;
     const titleBottom = compact ? 145 : 190;
@@ -197,8 +187,6 @@ function repel(nodes: Node[]) {
       const b = nodes[j];
       const dx = b.x - a.x || .01;
       const dy = b.y - a.y;
-      // Clear the widest hub label plus a dot at the smallest desktop
-      // graph size (645 × 320). Push toward the nearest side of the label.
       const overlapX = 114 - Math.abs(dx);
       const overlapY = 58 - Math.abs(dy);
       if (overlapX > 0 && overlapY > 0 && a.kind !== b.kind && a.kind !== "origin" && b.kind !== "origin") {

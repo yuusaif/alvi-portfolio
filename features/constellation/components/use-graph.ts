@@ -5,15 +5,14 @@ import { useFrame } from "@/features/afterglow/scene/use-frame";
 import type { CategoryId } from "../content/types";
 import { buildGraph, graphHeight, graphWidth, step, type Graph, type Pin, type Positions } from "./graph";
 
-// React owns the resting layout and interaction state. Only the simulation
-// writes offsets and line endpoints, and only for nodes that actually move.
 function bindGraph(element: HTMLElement, rest: Graph) {
   const nodes = rest.nodes.map(node => ({ ...node }));
   const graph = { ...rest, nodes, byId: new Map(nodes.map(node => [node.id, node])) };
+  const buttons = new Map(Array.from(element.querySelectorAll<HTMLElement>("[data-node]"), button => [button.dataset.node, button]));
   const targets = new Map(nodes.map(node => [node.id, {
     node,
     home: rest.byId.get(node.id)!,
-    button: element.querySelector<HTMLElement>(`[data-node="${node.id}"]`),
+    button: buttons.get(node.id),
     starts: [] as SVGLineElement[],
     ends: [] as SVGLineElement[],
     x: node.x,
@@ -24,9 +23,8 @@ function bindGraph(element: HTMLElement, rest: Graph) {
     targets.get(line.dataset.to!)!.ends.push(line);
   }
 
-  let bounds: DOMRectReadOnly | undefined;
+  let bounds = element.getBoundingClientRect();
   function paint(force = false) {
-    if (!bounds) return;
     for (const target of targets.values()) {
       const { node, home, button } = target;
       if (!button) continue;
@@ -46,11 +44,12 @@ function bindGraph(element: HTMLElement, rest: Graph) {
       }
     }
   }
-  const observer = new ResizeObserver(([entry]) => {
-    bounds = entry.contentRect;
+  const observer = new ResizeObserver(() => {
+    bounds = element.getBoundingClientRect();
     paint(true);
   });
   observer.observe(element);
+  paint(true);
   function reset() {
     for (const target of targets.values()) Object.assign(target.node, target.home);
     paint(true);
@@ -97,8 +96,6 @@ export function useGraph({
     }
   }, [paused]);
 
-  // Run the springs at a fixed rate regardless of display refresh rate.
-  // Compact overviews and expanded fans only need frames during drag and recoil.
   const quiet = compact || !!expanded;
   useFrame(!paused && !suspended && (!quiet || moving), (delta, now) => {
     const binding = live.current;
@@ -106,7 +103,6 @@ export function useGraph({
     if (quiet && !pin.current && remaining.current <= 0) return setMoving(false);
     accumulator.current += delta * 60;
     const ticks = Math.floor(accumulator.current + .001);
-    // Batch slow ambient drift. Keep a full-rate response while interacting.
     if (!ticks || (ticks < 2 && !emphasis && !pin.current && remaining.current <= 0)) return;
     accumulator.current -= ticks;
     for (let tick = 0; tick < ticks; tick++) {
@@ -136,7 +132,6 @@ export function useGraph({
     if (paused) {
       for (let tick = 0; tick < 5; tick++) step(binding.graph, compact, emphasis, null, pin.current);
     } else {
-      // Keep the grabbed node under the pointer even between physics ticks.
       Object.assign(target, node);
     }
     binding.paint();

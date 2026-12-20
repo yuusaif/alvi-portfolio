@@ -1,7 +1,6 @@
 import { Constellation } from "@/features/constellation/components/constellation";
 import { buildGraph, type Positions } from "@/features/constellation/components/graph";
 
-// Settle both overview layouts once during static generation.
 function positions(compact: boolean): Positions {
   const result: Positions = {};
   for (const { id, x, y } of buildGraph(compact, null).nodes) {

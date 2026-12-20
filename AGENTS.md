@@ -18,6 +18,8 @@
 
 ## Changes and verification
 
+- Do not add comments to code, styles, scripts, tests, or configuration. Use descriptive names and clear implementation instead. Keep durable explanations in documentation. Preserve required machine-readable directives, generated files, and license notices.
+
 - Preserve keyboard accessibility, reduced-motion support, and responsive behavior when modifying the interactive experience.
 - Run checks relevant to the change; use `npm run verify` for the local CI baseline and `npm run test:e2e` after a production build for browser behavior. Report what ran, failed, or could not run.
 - Use a short task-specific plan for complex or multi-stage work; keep durable architecture decisions in `docs/` when needed.

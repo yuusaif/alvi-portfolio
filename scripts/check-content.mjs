@@ -5,8 +5,6 @@ import { dirname, join, relative } from "node:path";
 import ts from "typescript";
 import { validateContent } from "./content-validation.mjs";
 
-// Transpile the actual content modules into an isolated temporary CommonJS tree.
-// Type checking remains the responsibility of npm run typecheck.
 const source = join(process.cwd(), "features/constellation/content");
 const temporary = mkdtempSync(join(tmpdir(), "portfolio-content-"));
 try {
