@@ -1,0 +1,37 @@
+.sky,
+.street {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.street { inset: auto 0 0; height: 30%; }
+
+.skyFallback {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --pavement-height: min(calc(100dvh * 79 / 960), calc(100vw * 79 / 510));
+  --scene-height: calc(100dvh - var(--pavement-height));
+}
+.skyFallbackScene, .skyFallbackPavement {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background-image: url("/afterglow/scene/dhaka.webp");
+  background-repeat: no-repeat;
+}
+.skyFallbackScene {
+  top: 0;
+  height: var(--scene-height);
+  background-position: center top;
+  background-size: 100% calc(var(--scene-height) * 1024 / 979);
+}
+.skyFallbackPavement {
+  bottom: 0;
+  height: var(--pavement-height);
+  background-position: center bottom;
+  background-size: 100% calc(var(--pavement-height) * 1024 / 45);
+}

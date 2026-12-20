@@ -1,0 +1,8 @@
+{
+  "name": "alvi-portfolio",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./out",
+    "not_found_handling": "404-page"
+  }
+}
