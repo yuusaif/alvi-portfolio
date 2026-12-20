@@ -6,7 +6,7 @@ export const art = (name: string) => `/afterglow/art/${name}.webp`;
 export const profile = {
   givenName: "Saif",
   familyName: "Alvi",
-  role: "Software engineer & researcher",
+  role: "Software Engineer & Researcher",
   github: "https://github.com/yuusaif",
   email: "alvi676@gmail.com",
 };

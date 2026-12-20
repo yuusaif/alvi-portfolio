@@ -13,7 +13,7 @@ export default function CvPage() {
         <Link prefetch={false} href="/" className="inline-block py-3 underline print:hidden">← Portfolio</Link>
         <header>
           <h1 className="font-['Instrument_Serif'] text-6xl">Saif Alvi</h1>
-          <p className="mt-2 text-lg">Software engineer & researcher</p>
+          <p className="mt-2 text-lg">Software Engineer & Researcher</p>
           <p className="mt-4">Dhaka, Bangladesh</p>
         </header>
         {sections.map((id) => {
