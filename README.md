@@ -111,7 +111,9 @@ Add relationships between specific items in `features/constellation/content/conn
 
 Hover over a category or focus it with the keyboard to preview its items. Select the category to center it and fan out its labeled items. Select any item to open its full details and connections. Escape closes the details first, then returns from the category to the overview. You can also select the centered category again or use All categories. Dragging a node moves its neighbors. The animation can be paused and respects the system reduced-motion preference.
 
-The name wordmark uses American Captain by The Fontry, rendered as a PNG under the personal-use artwork license. The site text uses locally hosted Ubuntu Mono. [Font licensing](https://www.thefontry.com/licensing/).
+The name wordmark uses American Captain by The Fontry, rendered as a PNG under the personal-use artwork license. Text headings use locally hosted Ubuntu Mono. Body text, links, and controls use Apéritif Serif when available and fall back to Ubuntu Mono. [American Captain licensing](https://www.thefontry.com/licensing/).
+
+To enable Apéritif Serif for visitors, set `APERITIF_SERIF_URL` in the build environment to the HTTPS URL of the licensed Regular WOFF2 file. If the file is hosted on another origin, that host must allow requests from the portfolio origin. Build again after changing the URL. Keep the licensed font file out of the public repository. [Apéritif Serif web license](https://jenwagner.co/products/aperitif-serif-tonic).
 
 ## Promenade assets
 
