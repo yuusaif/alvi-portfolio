@@ -1,8 +1,14 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Ubuntu Mono", monospace;
+  --font-sans: "Apéritif Serif", var(--font-mono);
   --font-mono: "Ubuntu Mono", monospace;
+}
+
+@layer base {
+  :where(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-mono);
+  }
 }
 
 @font-face {
